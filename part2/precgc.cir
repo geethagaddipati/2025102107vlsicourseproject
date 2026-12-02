@@ -1,0 +1,107 @@
+* Part II Q2 - CARRY-GATING CELL (schematic / pre-layout)
+* geetha-2025102107
+* Lambda = 0.09u, L = 2*Lambda = 0.18u, VDD = 1.8 V
+*
+* Function : cin1 = c4 AND NOT(SIMD_MODE)
+*   SIMD_MODE = 0 : cin1 = c4  (carry of CLA0 propagates into CLA1 -> one 8-bit adder)
+*   SIMD_MODE = 1 : cin1 = 0   (inter-block carry blocked -> two 4-bit adders)
+* Implementation (static CMOS, 8 transistors, same as in the layout) :
+*   INV  : SIMD_MODE -> SIMD_MODE_bar             PMOS 20 / NMOS 10
+*   NAND2: (c4, SIMD_MODE_bar) -> x               PMOS 20 parallel / NMOS 20 series
+*   INV  : x -> cin1                              PMOS 20 / NMOS 10
+* Load : cin1 drives the c0-input gates of CLA1 (P0c0 AND2, sum XOR, inverter) -> modelled
+*        here with 3 inverters of 20/10 lambda (similar gate capacitance)
+
+.include "TSMC_180nm (2).txt"
+
+.param VDD=1.8
+.param LAMBDA=0.09u
+.param L=2*LAMBDA
+
+.global vdd
+
+* SUPPLY
+VDD vdd 0 DC {VDD}
+
+* ---- INVERTER : 20/10 ----
+.subckt inv in out
+MP out in vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN out in 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+.ends inv
+
+* ---- NAND2 : PMOS 20 parallel, NMOS 20 series ----
+.subckt nand2 a b y
+MP1 y a vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MP2 y b vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN1 y a n1 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN2 n1 b 0 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+.ends nand2
+
+* ==========================================
+* CARRY-GATING CELL
+* ==========================================
+XINV  SIMD_MODE SIMD_MODE_bar inv
+XNAND c4 SIMD_MODE_bar x nand2
+XOUT  x cin1 inv
+
+* LOAD (CLA1 carry-input gates)
+XL1 cin1 l1 inv
+XL2 cin1 l2 inv
+XL3 cin1 l3 inv
+
+* ==========================================
+* INPUTS
+*   0-8 ns  : SIMD_MODE = 0, c4 toggles (cin1 must follow c4)
+*   8-16 ns : SIMD_MODE = 1, c4 toggles (cin1 must stay 0)
+*   c4 = 1 and SIMD_MODE toggles at 17/19 ns (mode switching delay)
+* ==========================================
+VC4  c4 0 PWL(0 0 2n 0 2.02n 1.8 4n 1.8 4.02n 0 6n 0 6.02n 1.8 8n 1.8 8.02n 0 10n 0 10.02n 1.8 12n 1.8 12.02n 0 14n 0 14.02n 1.8 21n 1.8)
+VMODE SIMD_MODE 0 PWL(0 0 7n 0 7.02n 1.8 17n 1.8 17.02n 0 19n 0 19.02n 1.8)
+
+* ==========================================
+* SELF CHECK : expected cin1 = c4 AND NOT(SIMD_MODE)
+* ==========================================
+Bexp ecin 0 V = 1.8*u(v(c4)-0.9)*u(0.9-v(SIMD_MODE))
+VSAMP samp 0 PULSE(0 1 1.5n 1p 1p 0.3n 2n)
+Berr err 0 V = abs(v(cin1)-v(ecin))*v(samp)
+
+.tran 1p 21n
+.control
+run
+set curplottitle="geetha-2025102107-p2-q2-gating-pre"
+
+meas tran maxerr MAX v(err)
+* SIMD_MODE = 0 : c4 -> cin1
+meas tran tplh_c4 TRIG v(c4) VAL=0.9 RISE=1 TARG v(cin1) VAL=0.9 RISE=1
+meas tran tphl_c4 TRIG v(c4) VAL=0.9 FALL=1 TARG v(cin1) VAL=0.9 FALL=1
+* SIMD_MODE = 1 : cin1 must stay at 0 while c4 toggles (8-16 ns)
+meas tran cin1_max MAX v(cin1) FROM=8n TO=16n
+* mode switching with c4 = 1 : SIMD_MODE 1->0 (cin1 rises), 0->1 (cin1 falls)
+meas tran tplh_mode TRIG v(SIMD_MODE) VAL=0.9 FALL=1 TD=16n TARG v(cin1) VAL=0.9 RISE=1 TD=16n
+meas tran tphl_mode TRIG v(SIMD_MODE) VAL=0.9 RISE=1 TD=18n TARG v(cin1) VAL=0.9 FALL=1 TD=18n
+
+let a1 = tplh_c4*1e12
+let a2 = tphl_c4*1e12
+let a3 = tplh_mode*1e12
+let a4 = tphl_mode*1e12
+echo " "
+echo "========== PART II Q2 : CARRY-GATING CELL (pre-layout) =========="
+if maxerr lt 0.2
+  echo " FUNCTION : PASS  (cin1 = c4 AND NOT SIMD_MODE in every case)"
+else
+  echo " FUNCTION : FAIL"
+end
+echo " SIMD_MODE=0 : c4 -> cin1   tpLH = $&a1 ps , tpHL = $&a2 ps"
+echo " SIMD_MODE=1 : max v(cin1) while c4 toggles = $&cin1_max V (carry blocked)"
+echo " mode switch : SIMD_MODE -> cin1  tpLH = $&a3 ps , tpHL = $&a4 ps"
+echo "================================================================="
+
+plot v(c4) v(SIMD_MODE)+2 v(SIMD_MODE_bar)+4 v(cin1)+6
+.endc
+.end
