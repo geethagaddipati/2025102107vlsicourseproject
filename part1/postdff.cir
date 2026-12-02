@@ -1,0 +1,81 @@
+* Q5 - TSPC D Flip-Flop (POST-LAYOUT)
+* geetha-2025102107
+* Q drives a 20/10 lambda inverter ; same clock / D sequence as pre-layout dff.cir
+* DUT = netlist extracted from the Magic layout (ext2spice), incl. parasitic capacitances.
+* nfet/pfet -> CMOSN/CMOSP ; body/well nodes tied to gnd/vdd ; split rails merged.
+* Stimulus, load and measurements are IDENTICAL to the pre-layout deck for direct comparison.
+* Lambda = 0.09u, L = 2*Lambda = 0.18u
+
+.include "TSMC_180nm (2).txt"
+
+.param VDD=1.8
+.param LAMBDA=0.09u
+.param L=2*LAMBDA
+
+.global vdd
+
+* SUPPLY
+VDD vdd 0 DC {VDD}
+
+* ==========================================
+* EXTRACTED TSPC DFF
+* ==========================================
+.subckt dff_pl d clk q
+M1000 a_54_15# clk 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=1.8u as=0.405p ps=2.7u
+M1001 q a_87_46# vdd vdd CMOSP W=1.8u L=0.18u ad=0.81p pd=4.5u as=0.81p ps=4.5u
+M1002 a_19_15# d 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=2.7u as=0.405p ps=2.7u
+M1003 a_54_46# a_19_15# a_54_15# 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=2.7u as=0.405p ps=1.8u
+M1004 a_54_46# clk vdd vdd CMOSP W=1.8u L=0.18u ad=0.81p pd=4.5u as=0.81p ps=4.5u
+M1005 a_87_15# a_54_46# 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=1.8u as=0.405p ps=2.7u
+M1006 a_87_46# clk a_87_15# 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=2.7u as=0.405p ps=1.8u
+M1007 a_19_46# d vdd vdd CMOSP W=1.8u L=0.18u ad=0.81p pd=2.7u as=0.81p ps=4.5u
+M1008 q a_87_46# 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=2.7u as=0.405p ps=2.7u
+M1009 a_19_15# clk a_19_46# vdd CMOSP W=1.8u L=0.18u ad=0.81p pd=4.5u as=0.81p ps=2.7u
+M1010 a_87_46# a_54_46# vdd vdd CMOSP W=1.8u L=0.18u ad=0.81p pd=4.5u as=0.81p ps=4.5u
+C0 vdd a_19_15# 0.05396f
+C1 d clk 0.15973f
+C2 d 0 0.02749f
+C3 d vdd 0.06477f
+C4 0 a_54_46# 0.01031f
+C5 vdd a_54_46# 0.39128f
+C6 a_19_15# a_54_46# 0.02749f
+C7 0 a_87_46# 0.01031f
+C8 0 clk 0.22972f
+C9 a_87_46# q 0.02749f
+C10 vdd a_87_46# 0.39386f
+C11 vdd clk 0.14132f
+C12 0 q 0.07217f
+C13 clk a_19_15# 0.26687f
+C14 vdd q 0.16737f
+C15 0 a_19_15# 0.13402f
+.ends dff_pl
+
+* Clock: period 4 ns, rising edges at 2, 6, 10, 14 ... ns
+Vclk clk 0 PULSE(0 1.8 2n 50p 50p 1.95n 4n)
+* Data: sequence 0 1 0 1 1 0 0 1 0 1, changes 0.5 ns after each falling edge
+Vd d 0 PWL(0n 0 4.5n 0 4.55n 1.8 8.5n 1.8 8.55n 0 12.5n 0 12.55n 1.8
++ 20.5n 1.8 20.55n 0 28.5n 0 28.55n 1.8 32.5n 1.8 32.55n 0 36.5n 0 36.55n 1.8)
+X1 d clk q dff_pl
+
+* ==========================================
+* LOAD : 20/10 lambda inverter
+* ==========================================
+MPL ql q vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MNL ql q 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+
+* ==========================================
+* TRANSIENT ANALYSIS & MEASUREMENTS
+* ==========================================
+.tran 1p 42n
+.control
+run
+set curplottitle="geetha-2025102107-q5-post-tspc-dff"
+meas tran tcq_lh TRIG v(clk) VAL=0.9 RISE=1 TD=5n TARG v(q) VAL=0.9 RISE=1 TD=5n
+meas tran tcq_hl TRIG v(clk) VAL=0.9 RISE=1 TD=9n TARG v(q) VAL=0.9 FALL=1 TD=9n
+let tcq_avg = (tcq_lh + tcq_hl)/2
+print tcq_lh tcq_hl tcq_avg
+plot v(clk) v(d)+2 v(q)+4
+.endc
+.end

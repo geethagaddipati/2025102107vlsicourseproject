@@ -1,0 +1,55 @@
+* Q3 - CMOS Inverter (pre-layout)
+* Sizing: Wp/Wn = 20/10 lambda ; output drives an identical 20/10 inverter (FO1)
+* Lambda = 0.09u, L = 2*Lambda = 0.18u
+
+.include "TSMC_180nm (2).txt"
+
+.param VDD=1.8
+.param LAMBDA=0.09u
+.param L=2*LAMBDA
+
+* SUPPLY
+VDD vdd 0 DC {VDD}
+
+* INPUT
+Vin in 0 DC 0 PULSE(0 1.8 1n 50p 50p 2n 4n)
+
+* ==========================================
+* INVERTER : out = not in
+* ==========================================
+MP1 out in vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN1 out in 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+
+* ==========================================
+* LOAD : 20/10 lambda inverter
+* ==========================================
+MPL outl out vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MNL outl out 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+
+* ==========================================
+* DC (VTC) AND TRANSIENT ANALYSIS & MEASUREMENTS
+* ==========================================
+* switching threshold VM : point where Vout = Vin
+Bvm vmdiff 0 V = v(out) - v(in)
+
+.control
+dc Vin 0 1.8 0.005
+set curplottitle="geetha-2025102107-q3-inv-vtc"
+meas dc vm FIND v(in) WHEN v(vmdiff)=0
+plot v(in) v(out)
+
+tran 1p 10n
+set curplottitle="geetha-2025102107-q3-inv-tran"
+meas tran tphl TRIG v(in) VAL=0.9 RISE=1 TARG v(out) VAL=0.9 FALL=1
+meas tran tplh TRIG v(in) VAL=0.9 FALL=1 TARG v(out) VAL=0.9 RISE=1
+meas tran trise TRIG v(out) VAL=0.18 RISE=1 TARG v(out) VAL=1.62 RISE=1
+meas tran tfall TRIG v(out) VAL=1.62 FALL=1 TARG v(out) VAL=0.18 FALL=1
+let tp = (tphl + tplh)/2
+print vm tphl tplh tp trise tfall
+plot v(in) v(out)
+.endc
+.end

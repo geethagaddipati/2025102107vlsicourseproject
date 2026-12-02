@@ -1,0 +1,554 @@
+* Q4 - TSPC D Flip-Flop : setup time, hold time, clock-to-Q delay (pre-layout)
+* geetha-2025102107
+* Lambda = 0.09u, L = 2*Lambda = 0.18u ; DFF sizing as in layout (PMOS 20, NMOS 10 lambda)
+*
+* 36 identical flip-flops share one clock (rising edges at 2 ns and 6 ns, 50 ps edges).
+* The 6 ns edge is tested. Each flip-flop gets a D edge at a different distance from it
+* (distances measured between the 50% points of D and CLK):
+*   group SR : setup, D 0->1 arrives tsu before the edge  -> meas  sr_<tsu>   (Q rises)
+*   group SF : setup, D 1->0 arrives tsu before the edge  -> meas  sf_<tsu>   (Q falls)
+*   group H1 : hold,  D=1 at the edge, falls th after it  -> meas  h1_<th>    (Q rises)
+*   group H0 : hold,  D=0 at the edge, rises th after it  -> meas  h0_<th>    (Q falls)
+*   (m = minus, e.g. sr_m20 means tsu = -20 ps, i.e. D arrives 20 ps AFTER the clock edge)
+*
+* HOW TO READ THE RESULT
+*   clock-to-Q   = sr_300 (Q rise) and sf_300 (Q fall)  -> large margin values
+*   a point PASSES if (1) its tcq is printed and is <= 1.1 x the large-margin value AND
+*   (2) qfin (Q at 7.4 ns) is the correct final value : 1.8 for SR/H1, 0 for SF/H0
+*   ("failed", a much larger tcq, or a wrong qfin means the capture failed)
+*   Steps are 5-10 ps around the boundary found in the coarse sweep.
+*   setup time = smallest tsu that still passes (take the worse of SR and SF)
+*   hold  time = smallest th  that still passes (take the worse of H1 and H0)
+
+.include "TSMC_180nm (2).txt"
+
+.param VDD=1.8
+.param LAMBDA=0.09u
+.param L=2*LAMBDA
+
+.global vdd
+
+* SUPPLY
+VDD vdd 0 DC {VDD}
+
+* ==========================================
+* TSPC D FLIP-FLOP (11 T) + 20/10 LOAD INVERTER
+* ==========================================
+.subckt dff d clk q
+MP1 n1 d vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MP2 x clk n1 vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN1 x d 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MP3 y clk vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN2 y x n2 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN3 n2 clk 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MP4 z y vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN4 z clk n3 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN5 n3 y 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MP5 q z vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN6 q z 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MPL ql q vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MNL ql q 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+.ends dff
+
+* ==========================================
+* CLOCK : rising edges at 2 ns and 6 ns (50% at 2.025 ns, 6.025 ns)
+* ==========================================
+Vclk clk 0 PULSE(0 1.8 2n 50p 50p 1.95n 4n)
+
+* ==========================================
+* GROUP SR : setup, D 0->1
+* ==========================================
+VIN_sr_300 d_sr_300 0 PWL(0p 0 5700p 0 5750p 1.8)
+X_sr_300 d_sr_300 clk q_sr_300 dff
+VIN_sr_20 d_sr_20 0 PWL(0p 0 5980p 0 6030p 1.8)
+X_sr_20 d_sr_20 clk q_sr_20 dff
+VIN_sr_10 d_sr_10 0 PWL(0p 0 5990p 0 6040p 1.8)
+X_sr_10 d_sr_10 clk q_sr_10 dff
+VIN_sr_5 d_sr_5 0 PWL(0p 0 5995p 0 6045p 1.8)
+X_sr_5 d_sr_5 clk q_sr_5 dff
+VIN_sr_0 d_sr_0 0 PWL(0p 0 6000p 0 6050p 1.8)
+X_sr_0 d_sr_0 clk q_sr_0 dff
+VIN_sr_m5 d_sr_m5 0 PWL(0p 0 6005p 0 6055p 1.8)
+X_sr_m5 d_sr_m5 clk q_sr_m5 dff
+VIN_sr_m10 d_sr_m10 0 PWL(0p 0 6010p 0 6060p 1.8)
+X_sr_m10 d_sr_m10 clk q_sr_m10 dff
+VIN_sr_m15 d_sr_m15 0 PWL(0p 0 6015p 0 6065p 1.8)
+X_sr_m15 d_sr_m15 clk q_sr_m15 dff
+VIN_sr_m20 d_sr_m20 0 PWL(0p 0 6020p 0 6070p 1.8)
+X_sr_m20 d_sr_m20 clk q_sr_m20 dff
+
+* ==========================================
+* GROUP SF : setup, D 1->0
+* ==========================================
+VIN_sf_300 d_sf_300 0 PWL(0p 1.8 5700p 1.8 5750p 0)
+X_sf_300 d_sf_300 clk q_sf_300 dff
+VIN_sf_100 d_sf_100 0 PWL(0p 1.8 5900p 1.8 5950p 0)
+X_sf_100 d_sf_100 clk q_sf_100 dff
+VIN_sf_90 d_sf_90 0 PWL(0p 1.8 5910p 1.8 5960p 0)
+X_sf_90 d_sf_90 clk q_sf_90 dff
+VIN_sf_85 d_sf_85 0 PWL(0p 1.8 5915p 1.8 5965p 0)
+X_sf_85 d_sf_85 clk q_sf_85 dff
+VIN_sf_80 d_sf_80 0 PWL(0p 1.8 5920p 1.8 5970p 0)
+X_sf_80 d_sf_80 clk q_sf_80 dff
+VIN_sf_75 d_sf_75 0 PWL(0p 1.8 5925p 1.8 5975p 0)
+X_sf_75 d_sf_75 clk q_sf_75 dff
+VIN_sf_70 d_sf_70 0 PWL(0p 1.8 5930p 1.8 5980p 0)
+X_sf_70 d_sf_70 clk q_sf_70 dff
+VIN_sf_65 d_sf_65 0 PWL(0p 1.8 5935p 1.8 5985p 0)
+X_sf_65 d_sf_65 clk q_sf_65 dff
+VIN_sf_60 d_sf_60 0 PWL(0p 1.8 5940p 1.8 5990p 0)
+X_sf_60 d_sf_60 clk q_sf_60 dff
+
+* ==========================================
+* GROUP H1 : hold, D = 1 at the edge, falls th after it
+* ==========================================
+VIN_h1_200 d_h1_200 0 PWL(0p 0 3000p 0 3050p 1.8 6200p 1.8 6250p 0)
+X_h1_200 d_h1_200 clk q_h1_200 dff
+VIN_h1_0 d_h1_0 0 PWL(0p 0 3000p 0 3050p 1.8 6000p 1.8 6050p 0)
+X_h1_0 d_h1_0 clk q_h1_0 dff
+VIN_h1_m10 d_h1_m10 0 PWL(0p 0 3000p 0 3050p 1.8 5990p 1.8 6040p 0)
+X_h1_m10 d_h1_m10 clk q_h1_m10 dff
+VIN_h1_m20 d_h1_m20 0 PWL(0p 0 3000p 0 3050p 1.8 5980p 1.8 6030p 0)
+X_h1_m20 d_h1_m20 clk q_h1_m20 dff
+VIN_h1_m30 d_h1_m30 0 PWL(0p 0 3000p 0 3050p 1.8 5970p 1.8 6020p 0)
+X_h1_m30 d_h1_m30 clk q_h1_m30 dff
+VIN_h1_m40 d_h1_m40 0 PWL(0p 0 3000p 0 3050p 1.8 5960p 1.8 6010p 0)
+X_h1_m40 d_h1_m40 clk q_h1_m40 dff
+VIN_h1_m50 d_h1_m50 0 PWL(0p 0 3000p 0 3050p 1.8 5950p 1.8 6000p 0)
+X_h1_m50 d_h1_m50 clk q_h1_m50 dff
+VIN_h1_m60 d_h1_m60 0 PWL(0p 0 3000p 0 3050p 1.8 5940p 1.8 5990p 0)
+X_h1_m60 d_h1_m60 clk q_h1_m60 dff
+VIN_h1_m70 d_h1_m70 0 PWL(0p 0 3000p 0 3050p 1.8 5930p 1.8 5980p 0)
+X_h1_m70 d_h1_m70 clk q_h1_m70 dff
+
+* ==========================================
+* GROUP H0 : hold, D = 0 at the edge, rises th after it
+* ==========================================
+VIN_h0_200 d_h0_200 0 PWL(0p 1.8 3000p 1.8 3050p 0 6200p 0 6250p 1.8)
+X_h0_200 d_h0_200 clk q_h0_200 dff
+VIN_h0_60 d_h0_60 0 PWL(0p 1.8 3000p 1.8 3050p 0 6060p 0 6110p 1.8)
+X_h0_60 d_h0_60 clk q_h0_60 dff
+VIN_h0_55 d_h0_55 0 PWL(0p 1.8 3000p 1.8 3050p 0 6055p 0 6105p 1.8)
+X_h0_55 d_h0_55 clk q_h0_55 dff
+VIN_h0_50 d_h0_50 0 PWL(0p 1.8 3000p 1.8 3050p 0 6050p 0 6100p 1.8)
+X_h0_50 d_h0_50 clk q_h0_50 dff
+VIN_h0_45 d_h0_45 0 PWL(0p 1.8 3000p 1.8 3050p 0 6045p 0 6095p 1.8)
+X_h0_45 d_h0_45 clk q_h0_45 dff
+VIN_h0_40 d_h0_40 0 PWL(0p 1.8 3000p 1.8 3050p 0 6040p 0 6090p 1.8)
+X_h0_40 d_h0_40 clk q_h0_40 dff
+VIN_h0_35 d_h0_35 0 PWL(0p 1.8 3000p 1.8 3050p 0 6035p 0 6085p 1.8)
+X_h0_35 d_h0_35 clk q_h0_35 dff
+VIN_h0_30 d_h0_30 0 PWL(0p 1.8 3000p 1.8 3050p 0 6030p 0 6080p 1.8)
+X_h0_30 d_h0_30 clk q_h0_30 dff
+VIN_h0_25 d_h0_25 0 PWL(0p 1.8 3000p 1.8 3050p 0 6025p 0 6075p 1.8)
+X_h0_25 d_h0_25 clk q_h0_25 dff
+
+* ==========================================
+* TRANSIENT ANALYSIS & MEASUREMENTS
+* ==========================================
+.tran 5p 7.5n
+.control
+run
+set curplottitle="geetha-2025102107-q4-dff-setup-hold"
+echo " "
+echo "Running measurements ... (individual meas lines and 'failed' messages below are expected;"
+echo "                          the clean summary is printed at the very end)"
+let sr_300 = 1n
+meas tran sr_300 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sr_300) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_sr_300 FIND v(q_sr_300) AT=7.4n
+let sr_20 = 1n
+meas tran sr_20 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sr_20) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_sr_20 FIND v(q_sr_20) AT=7.4n
+let sr_10 = 1n
+meas tran sr_10 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sr_10) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_sr_10 FIND v(q_sr_10) AT=7.4n
+let sr_5 = 1n
+meas tran sr_5 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sr_5) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_sr_5 FIND v(q_sr_5) AT=7.4n
+let sr_0 = 1n
+meas tran sr_0 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sr_0) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_sr_0 FIND v(q_sr_0) AT=7.4n
+let sr_m5 = 1n
+meas tran sr_m5 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sr_m5) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_sr_m5 FIND v(q_sr_m5) AT=7.4n
+let sr_m10 = 1n
+meas tran sr_m10 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sr_m10) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_sr_m10 FIND v(q_sr_m10) AT=7.4n
+let sr_m15 = 1n
+meas tran sr_m15 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sr_m15) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_sr_m15 FIND v(q_sr_m15) AT=7.4n
+let sr_m20 = 1n
+meas tran sr_m20 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sr_m20) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_sr_m20 FIND v(q_sr_m20) AT=7.4n
+let sf_300 = 1n
+meas tran sf_300 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sf_300) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_sf_300 FIND v(q_sf_300) AT=7.4n
+let sf_100 = 1n
+meas tran sf_100 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sf_100) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_sf_100 FIND v(q_sf_100) AT=7.4n
+let sf_90 = 1n
+meas tran sf_90 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sf_90) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_sf_90 FIND v(q_sf_90) AT=7.4n
+let sf_85 = 1n
+meas tran sf_85 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sf_85) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_sf_85 FIND v(q_sf_85) AT=7.4n
+let sf_80 = 1n
+meas tran sf_80 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sf_80) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_sf_80 FIND v(q_sf_80) AT=7.4n
+let sf_75 = 1n
+meas tran sf_75 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sf_75) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_sf_75 FIND v(q_sf_75) AT=7.4n
+let sf_70 = 1n
+meas tran sf_70 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sf_70) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_sf_70 FIND v(q_sf_70) AT=7.4n
+let sf_65 = 1n
+meas tran sf_65 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sf_65) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_sf_65 FIND v(q_sf_65) AT=7.4n
+let sf_60 = 1n
+meas tran sf_60 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_sf_60) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_sf_60 FIND v(q_sf_60) AT=7.4n
+let h1_200 = 1n
+meas tran h1_200 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h1_200) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_h1_200 FIND v(q_h1_200) AT=7.4n
+let h1_0 = 1n
+meas tran h1_0 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h1_0) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_h1_0 FIND v(q_h1_0) AT=7.4n
+let h1_m10 = 1n
+meas tran h1_m10 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h1_m10) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_h1_m10 FIND v(q_h1_m10) AT=7.4n
+let h1_m20 = 1n
+meas tran h1_m20 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h1_m20) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_h1_m20 FIND v(q_h1_m20) AT=7.4n
+let h1_m30 = 1n
+meas tran h1_m30 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h1_m30) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_h1_m30 FIND v(q_h1_m30) AT=7.4n
+let h1_m40 = 1n
+meas tran h1_m40 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h1_m40) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_h1_m40 FIND v(q_h1_m40) AT=7.4n
+let h1_m50 = 1n
+meas tran h1_m50 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h1_m50) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_h1_m50 FIND v(q_h1_m50) AT=7.4n
+let h1_m60 = 1n
+meas tran h1_m60 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h1_m60) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_h1_m60 FIND v(q_h1_m60) AT=7.4n
+let h1_m70 = 1n
+meas tran h1_m70 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h1_m70) VAL=0.9 RISE=1 TD=3n
+meas tran qfin_h1_m70 FIND v(q_h1_m70) AT=7.4n
+let h0_200 = 1n
+meas tran h0_200 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h0_200) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_h0_200 FIND v(q_h0_200) AT=7.4n
+let h0_60 = 1n
+meas tran h0_60 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h0_60) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_h0_60 FIND v(q_h0_60) AT=7.4n
+let h0_55 = 1n
+meas tran h0_55 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h0_55) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_h0_55 FIND v(q_h0_55) AT=7.4n
+let h0_50 = 1n
+meas tran h0_50 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h0_50) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_h0_50 FIND v(q_h0_50) AT=7.4n
+let h0_45 = 1n
+meas tran h0_45 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h0_45) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_h0_45 FIND v(q_h0_45) AT=7.4n
+let h0_40 = 1n
+meas tran h0_40 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h0_40) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_h0_40 FIND v(q_h0_40) AT=7.4n
+let h0_35 = 1n
+meas tran h0_35 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h0_35) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_h0_35 FIND v(q_h0_35) AT=7.4n
+let h0_30 = 1n
+meas tran h0_30 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h0_30) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_h0_30 FIND v(q_h0_30) AT=7.4n
+let h0_25 = 1n
+meas tran h0_25 TRIG v(clk) VAL=0.9 RISE=1 TD=3n TARG v(q_h0_25) VAL=0.9 FALL=1 TD=3n
+meas tran qfin_h0_25 FIND v(q_h0_25) AT=7.4n
+
+* ---------- pass/fail and results (pure vector arithmetic) ----------
+let ref_sr = sr_300
+let alive_sr = 1
+let res_sr = 300
+let ok_sr_300 = (qfin_sr_300 gt 0.9) * (sr_300 le 1.1*ref_sr)
+let ps_sr_300 = floor(sr_300*1e13+0.5)/10
+let v_sr_300 = floor(qfin_sr_300*100+0.5)/100
+let alive_sr = alive_sr * ok_sr_300
+let res_sr = alive_sr*(300) + (1-alive_sr)*res_sr
+let ok_sr_20 = (qfin_sr_20 gt 0.9) * (sr_20 le 1.1*ref_sr)
+let ps_sr_20 = floor(sr_20*1e13+0.5)/10
+let v_sr_20 = floor(qfin_sr_20*100+0.5)/100
+let alive_sr = alive_sr * ok_sr_20
+let res_sr = alive_sr*(20) + (1-alive_sr)*res_sr
+let ok_sr_10 = (qfin_sr_10 gt 0.9) * (sr_10 le 1.1*ref_sr)
+let ps_sr_10 = floor(sr_10*1e13+0.5)/10
+let v_sr_10 = floor(qfin_sr_10*100+0.5)/100
+let alive_sr = alive_sr * ok_sr_10
+let res_sr = alive_sr*(10) + (1-alive_sr)*res_sr
+let ok_sr_5 = (qfin_sr_5 gt 0.9) * (sr_5 le 1.1*ref_sr)
+let ps_sr_5 = floor(sr_5*1e13+0.5)/10
+let v_sr_5 = floor(qfin_sr_5*100+0.5)/100
+let alive_sr = alive_sr * ok_sr_5
+let res_sr = alive_sr*(5) + (1-alive_sr)*res_sr
+let ok_sr_0 = (qfin_sr_0 gt 0.9) * (sr_0 le 1.1*ref_sr)
+let ps_sr_0 = floor(sr_0*1e13+0.5)/10
+let v_sr_0 = floor(qfin_sr_0*100+0.5)/100
+let alive_sr = alive_sr * ok_sr_0
+let res_sr = alive_sr*(0) + (1-alive_sr)*res_sr
+let ok_sr_m5 = (qfin_sr_m5 gt 0.9) * (sr_m5 le 1.1*ref_sr)
+let ps_sr_m5 = floor(sr_m5*1e13+0.5)/10
+let v_sr_m5 = floor(qfin_sr_m5*100+0.5)/100
+let alive_sr = alive_sr * ok_sr_m5
+let res_sr = alive_sr*(-5) + (1-alive_sr)*res_sr
+let ok_sr_m10 = (qfin_sr_m10 gt 0.9) * (sr_m10 le 1.1*ref_sr)
+let ps_sr_m10 = floor(sr_m10*1e13+0.5)/10
+let v_sr_m10 = floor(qfin_sr_m10*100+0.5)/100
+let alive_sr = alive_sr * ok_sr_m10
+let res_sr = alive_sr*(-10) + (1-alive_sr)*res_sr
+let ok_sr_m15 = (qfin_sr_m15 gt 0.9) * (sr_m15 le 1.1*ref_sr)
+let ps_sr_m15 = floor(sr_m15*1e13+0.5)/10
+let v_sr_m15 = floor(qfin_sr_m15*100+0.5)/100
+let alive_sr = alive_sr * ok_sr_m15
+let res_sr = alive_sr*(-15) + (1-alive_sr)*res_sr
+let ok_sr_m20 = (qfin_sr_m20 gt 0.9) * (sr_m20 le 1.1*ref_sr)
+let ps_sr_m20 = floor(sr_m20*1e13+0.5)/10
+let v_sr_m20 = floor(qfin_sr_m20*100+0.5)/100
+let alive_sr = alive_sr * ok_sr_m20
+let res_sr = alive_sr*(-20) + (1-alive_sr)*res_sr
+let ref_sf = sf_300
+let alive_sf = 1
+let res_sf = 300
+let ok_sf_300 = (qfin_sf_300 lt 0.9) * (sf_300 le 1.1*ref_sf)
+let ps_sf_300 = floor(sf_300*1e13+0.5)/10
+let v_sf_300 = floor(qfin_sf_300*100+0.5)/100
+let alive_sf = alive_sf * ok_sf_300
+let res_sf = alive_sf*(300) + (1-alive_sf)*res_sf
+let ok_sf_100 = (qfin_sf_100 lt 0.9) * (sf_100 le 1.1*ref_sf)
+let ps_sf_100 = floor(sf_100*1e13+0.5)/10
+let v_sf_100 = floor(qfin_sf_100*100+0.5)/100
+let alive_sf = alive_sf * ok_sf_100
+let res_sf = alive_sf*(100) + (1-alive_sf)*res_sf
+let ok_sf_90 = (qfin_sf_90 lt 0.9) * (sf_90 le 1.1*ref_sf)
+let ps_sf_90 = floor(sf_90*1e13+0.5)/10
+let v_sf_90 = floor(qfin_sf_90*100+0.5)/100
+let alive_sf = alive_sf * ok_sf_90
+let res_sf = alive_sf*(90) + (1-alive_sf)*res_sf
+let ok_sf_85 = (qfin_sf_85 lt 0.9) * (sf_85 le 1.1*ref_sf)
+let ps_sf_85 = floor(sf_85*1e13+0.5)/10
+let v_sf_85 = floor(qfin_sf_85*100+0.5)/100
+let alive_sf = alive_sf * ok_sf_85
+let res_sf = alive_sf*(85) + (1-alive_sf)*res_sf
+let ok_sf_80 = (qfin_sf_80 lt 0.9) * (sf_80 le 1.1*ref_sf)
+let ps_sf_80 = floor(sf_80*1e13+0.5)/10
+let v_sf_80 = floor(qfin_sf_80*100+0.5)/100
+let alive_sf = alive_sf * ok_sf_80
+let res_sf = alive_sf*(80) + (1-alive_sf)*res_sf
+let ok_sf_75 = (qfin_sf_75 lt 0.9) * (sf_75 le 1.1*ref_sf)
+let ps_sf_75 = floor(sf_75*1e13+0.5)/10
+let v_sf_75 = floor(qfin_sf_75*100+0.5)/100
+let alive_sf = alive_sf * ok_sf_75
+let res_sf = alive_sf*(75) + (1-alive_sf)*res_sf
+let ok_sf_70 = (qfin_sf_70 lt 0.9) * (sf_70 le 1.1*ref_sf)
+let ps_sf_70 = floor(sf_70*1e13+0.5)/10
+let v_sf_70 = floor(qfin_sf_70*100+0.5)/100
+let alive_sf = alive_sf * ok_sf_70
+let res_sf = alive_sf*(70) + (1-alive_sf)*res_sf
+let ok_sf_65 = (qfin_sf_65 lt 0.9) * (sf_65 le 1.1*ref_sf)
+let ps_sf_65 = floor(sf_65*1e13+0.5)/10
+let v_sf_65 = floor(qfin_sf_65*100+0.5)/100
+let alive_sf = alive_sf * ok_sf_65
+let res_sf = alive_sf*(65) + (1-alive_sf)*res_sf
+let ok_sf_60 = (qfin_sf_60 lt 0.9) * (sf_60 le 1.1*ref_sf)
+let ps_sf_60 = floor(sf_60*1e13+0.5)/10
+let v_sf_60 = floor(qfin_sf_60*100+0.5)/100
+let alive_sf = alive_sf * ok_sf_60
+let res_sf = alive_sf*(60) + (1-alive_sf)*res_sf
+let ref_h1 = h1_200
+let alive_h1 = 1
+let res_h1 = 200
+let ok_h1_200 = (qfin_h1_200 gt 0.9) * (h1_200 le 1.1*ref_h1)
+let ps_h1_200 = floor(h1_200*1e13+0.5)/10
+let v_h1_200 = floor(qfin_h1_200*100+0.5)/100
+let alive_h1 = alive_h1 * ok_h1_200
+let res_h1 = alive_h1*(200) + (1-alive_h1)*res_h1
+let ok_h1_0 = (qfin_h1_0 gt 0.9) * (h1_0 le 1.1*ref_h1)
+let ps_h1_0 = floor(h1_0*1e13+0.5)/10
+let v_h1_0 = floor(qfin_h1_0*100+0.5)/100
+let alive_h1 = alive_h1 * ok_h1_0
+let res_h1 = alive_h1*(0) + (1-alive_h1)*res_h1
+let ok_h1_m10 = (qfin_h1_m10 gt 0.9) * (h1_m10 le 1.1*ref_h1)
+let ps_h1_m10 = floor(h1_m10*1e13+0.5)/10
+let v_h1_m10 = floor(qfin_h1_m10*100+0.5)/100
+let alive_h1 = alive_h1 * ok_h1_m10
+let res_h1 = alive_h1*(-10) + (1-alive_h1)*res_h1
+let ok_h1_m20 = (qfin_h1_m20 gt 0.9) * (h1_m20 le 1.1*ref_h1)
+let ps_h1_m20 = floor(h1_m20*1e13+0.5)/10
+let v_h1_m20 = floor(qfin_h1_m20*100+0.5)/100
+let alive_h1 = alive_h1 * ok_h1_m20
+let res_h1 = alive_h1*(-20) + (1-alive_h1)*res_h1
+let ok_h1_m30 = (qfin_h1_m30 gt 0.9) * (h1_m30 le 1.1*ref_h1)
+let ps_h1_m30 = floor(h1_m30*1e13+0.5)/10
+let v_h1_m30 = floor(qfin_h1_m30*100+0.5)/100
+let alive_h1 = alive_h1 * ok_h1_m30
+let res_h1 = alive_h1*(-30) + (1-alive_h1)*res_h1
+let ok_h1_m40 = (qfin_h1_m40 gt 0.9) * (h1_m40 le 1.1*ref_h1)
+let ps_h1_m40 = floor(h1_m40*1e13+0.5)/10
+let v_h1_m40 = floor(qfin_h1_m40*100+0.5)/100
+let alive_h1 = alive_h1 * ok_h1_m40
+let res_h1 = alive_h1*(-40) + (1-alive_h1)*res_h1
+let ok_h1_m50 = (qfin_h1_m50 gt 0.9) * (h1_m50 le 1.1*ref_h1)
+let ps_h1_m50 = floor(h1_m50*1e13+0.5)/10
+let v_h1_m50 = floor(qfin_h1_m50*100+0.5)/100
+let alive_h1 = alive_h1 * ok_h1_m50
+let res_h1 = alive_h1*(-50) + (1-alive_h1)*res_h1
+let ok_h1_m60 = (qfin_h1_m60 gt 0.9) * (h1_m60 le 1.1*ref_h1)
+let ps_h1_m60 = floor(h1_m60*1e13+0.5)/10
+let v_h1_m60 = floor(qfin_h1_m60*100+0.5)/100
+let alive_h1 = alive_h1 * ok_h1_m60
+let res_h1 = alive_h1*(-60) + (1-alive_h1)*res_h1
+let ok_h1_m70 = (qfin_h1_m70 gt 0.9) * (h1_m70 le 1.1*ref_h1)
+let ps_h1_m70 = floor(h1_m70*1e13+0.5)/10
+let v_h1_m70 = floor(qfin_h1_m70*100+0.5)/100
+let alive_h1 = alive_h1 * ok_h1_m70
+let res_h1 = alive_h1*(-70) + (1-alive_h1)*res_h1
+let ref_h0 = h0_200
+let alive_h0 = 1
+let res_h0 = 200
+let ok_h0_200 = (qfin_h0_200 lt 0.9) * (h0_200 le 1.1*ref_h0)
+let ps_h0_200 = floor(h0_200*1e13+0.5)/10
+let v_h0_200 = floor(qfin_h0_200*100+0.5)/100
+let alive_h0 = alive_h0 * ok_h0_200
+let res_h0 = alive_h0*(200) + (1-alive_h0)*res_h0
+let ok_h0_60 = (qfin_h0_60 lt 0.9) * (h0_60 le 1.1*ref_h0)
+let ps_h0_60 = floor(h0_60*1e13+0.5)/10
+let v_h0_60 = floor(qfin_h0_60*100+0.5)/100
+let alive_h0 = alive_h0 * ok_h0_60
+let res_h0 = alive_h0*(60) + (1-alive_h0)*res_h0
+let ok_h0_55 = (qfin_h0_55 lt 0.9) * (h0_55 le 1.1*ref_h0)
+let ps_h0_55 = floor(h0_55*1e13+0.5)/10
+let v_h0_55 = floor(qfin_h0_55*100+0.5)/100
+let alive_h0 = alive_h0 * ok_h0_55
+let res_h0 = alive_h0*(55) + (1-alive_h0)*res_h0
+let ok_h0_50 = (qfin_h0_50 lt 0.9) * (h0_50 le 1.1*ref_h0)
+let ps_h0_50 = floor(h0_50*1e13+0.5)/10
+let v_h0_50 = floor(qfin_h0_50*100+0.5)/100
+let alive_h0 = alive_h0 * ok_h0_50
+let res_h0 = alive_h0*(50) + (1-alive_h0)*res_h0
+let ok_h0_45 = (qfin_h0_45 lt 0.9) * (h0_45 le 1.1*ref_h0)
+let ps_h0_45 = floor(h0_45*1e13+0.5)/10
+let v_h0_45 = floor(qfin_h0_45*100+0.5)/100
+let alive_h0 = alive_h0 * ok_h0_45
+let res_h0 = alive_h0*(45) + (1-alive_h0)*res_h0
+let ok_h0_40 = (qfin_h0_40 lt 0.9) * (h0_40 le 1.1*ref_h0)
+let ps_h0_40 = floor(h0_40*1e13+0.5)/10
+let v_h0_40 = floor(qfin_h0_40*100+0.5)/100
+let alive_h0 = alive_h0 * ok_h0_40
+let res_h0 = alive_h0*(40) + (1-alive_h0)*res_h0
+let ok_h0_35 = (qfin_h0_35 lt 0.9) * (h0_35 le 1.1*ref_h0)
+let ps_h0_35 = floor(h0_35*1e13+0.5)/10
+let v_h0_35 = floor(qfin_h0_35*100+0.5)/100
+let alive_h0 = alive_h0 * ok_h0_35
+let res_h0 = alive_h0*(35) + (1-alive_h0)*res_h0
+let ok_h0_30 = (qfin_h0_30 lt 0.9) * (h0_30 le 1.1*ref_h0)
+let ps_h0_30 = floor(h0_30*1e13+0.5)/10
+let v_h0_30 = floor(qfin_h0_30*100+0.5)/100
+let alive_h0 = alive_h0 * ok_h0_30
+let res_h0 = alive_h0*(30) + (1-alive_h0)*res_h0
+let ok_h0_25 = (qfin_h0_25 lt 0.9) * (h0_25 le 1.1*ref_h0)
+let ps_h0_25 = floor(h0_25*1e13+0.5)/10
+let v_h0_25 = floor(qfin_h0_25*100+0.5)/100
+let alive_h0 = alive_h0 * ok_h0_25
+let res_h0 = alive_h0*(25) + (1-alive_h0)*res_h0
+
+let tcq_lh = floor(ref_sr*1e13+0.5)/10
+let tcq_hl = floor(ref_sf*1e13+0.5)/10
+let tcq_avg = (tcq_lh + tcq_hl)/2
+let tsetup = res_sr
+if res_sf gt res_sr
+  let tsetup = res_sf
+end
+let thold = res_h1
+if res_h0 gt res_h1
+  let thold = res_h0
+end
+
+echo " "
+echo " "
+echo "##################################################################"
+echo "#   geetha-2025102107  :  TSPC DFF  setup / hold / clock-to-Q     #"
+echo "##################################################################"
+echo " pass = tcq <= 1.1 x large-margin tcq  AND  Q settles to correct value"
+echo " (tcq = 1000 ps means Q never switched)"
+echo " "
+echo " SETUP  : D rising  (Q 0->1)"
+echo "   margin(ps)    tcq(ps)    Q_final(V)   pass"
+echo "      300        $&ps_sr_300      $&v_sr_300        $&ok_sr_300"
+echo "       20        $&ps_sr_20      $&v_sr_20        $&ok_sr_20"
+echo "       10        $&ps_sr_10      $&v_sr_10        $&ok_sr_10"
+echo "        5        $&ps_sr_5      $&v_sr_5        $&ok_sr_5"
+echo "        0        $&ps_sr_0      $&v_sr_0        $&ok_sr_0"
+echo "       -5        $&ps_sr_m5      $&v_sr_m5        $&ok_sr_m5"
+echo "      -10        $&ps_sr_m10      $&v_sr_m10        $&ok_sr_m10"
+echo "      -15        $&ps_sr_m15      $&v_sr_m15        $&ok_sr_m15"
+echo "      -20        $&ps_sr_m20      $&v_sr_m20        $&ok_sr_m20"
+echo " "
+echo " SETUP  : D falling (Q 1->0)"
+echo "   margin(ps)    tcq(ps)    Q_final(V)   pass"
+echo "      300        $&ps_sf_300      $&v_sf_300        $&ok_sf_300"
+echo "      100        $&ps_sf_100      $&v_sf_100        $&ok_sf_100"
+echo "       90        $&ps_sf_90      $&v_sf_90        $&ok_sf_90"
+echo "       85        $&ps_sf_85      $&v_sf_85        $&ok_sf_85"
+echo "       80        $&ps_sf_80      $&v_sf_80        $&ok_sf_80"
+echo "       75        $&ps_sf_75      $&v_sf_75        $&ok_sf_75"
+echo "       70        $&ps_sf_70      $&v_sf_70        $&ok_sf_70"
+echo "       65        $&ps_sf_65      $&v_sf_65        $&ok_sf_65"
+echo "       60        $&ps_sf_60      $&v_sf_60        $&ok_sf_60"
+echo " "
+echo " HOLD   : D=1, falls after edge (Q 0->1)"
+echo "   margin(ps)    tcq(ps)    Q_final(V)   pass"
+echo "      200        $&ps_h1_200      $&v_h1_200        $&ok_h1_200"
+echo "        0        $&ps_h1_0      $&v_h1_0        $&ok_h1_0"
+echo "      -10        $&ps_h1_m10      $&v_h1_m10        $&ok_h1_m10"
+echo "      -20        $&ps_h1_m20      $&v_h1_m20        $&ok_h1_m20"
+echo "      -30        $&ps_h1_m30      $&v_h1_m30        $&ok_h1_m30"
+echo "      -40        $&ps_h1_m40      $&v_h1_m40        $&ok_h1_m40"
+echo "      -50        $&ps_h1_m50      $&v_h1_m50        $&ok_h1_m50"
+echo "      -60        $&ps_h1_m60      $&v_h1_m60        $&ok_h1_m60"
+echo "      -70        $&ps_h1_m70      $&v_h1_m70        $&ok_h1_m70"
+echo " "
+echo " HOLD   : D=0, rises after edge (Q 1->0)"
+echo "   margin(ps)    tcq(ps)    Q_final(V)   pass"
+echo "      200        $&ps_h0_200      $&v_h0_200        $&ok_h0_200"
+echo "       60        $&ps_h0_60      $&v_h0_60        $&ok_h0_60"
+echo "       55        $&ps_h0_55      $&v_h0_55        $&ok_h0_55"
+echo "       50        $&ps_h0_50      $&v_h0_50        $&ok_h0_50"
+echo "       45        $&ps_h0_45      $&v_h0_45        $&ok_h0_45"
+echo "       40        $&ps_h0_40      $&v_h0_40        $&ok_h0_40"
+echo "       35        $&ps_h0_35      $&v_h0_35        $&ok_h0_35"
+echo "       30        $&ps_h0_30      $&v_h0_30        $&ok_h0_30"
+echo "       25        $&ps_h0_25      $&v_h0_25        $&ok_h0_25"
+
+echo " "
+echo "==================================================================="
+echo " clock-to-Q   : tcq_LH = $&tcq_lh ps   tcq_HL = $&tcq_hl ps   avg = $&tcq_avg ps"
+echo " setup time   : D rising = $&res_sr ps   D falling = $&res_sf ps"
+echo "                ==> t_setup = $&tsetup ps"
+echo " hold time    : D=1 = $&res_h1 ps   D=0 = $&res_h0 ps"
+echo "                ==> t_hold  = $&thold ps"
+echo "==================================================================="
+
+set curplottitle="geetha-2025102107-q4-setup-dFall"
+plot v(clk) v(q_sf_300) v(q_sf_90) v(q_sf_80) v(q_sf_75) v(q_sf_70) v(q_sf_65) v(q_sf_60) xlimit 5.5n 7.5n
+set curplottitle="geetha-2025102107-q4-hold-d0"
+plot v(clk) v(q_h0_200) v(q_h0_60) v(q_h0_50) v(q_h0_45) v(q_h0_40) v(q_h0_35) v(q_h0_25) xlimit 5.5n 7.5n
+.endc
+.end

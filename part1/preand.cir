@@ -1,0 +1,76 @@
+* Q3 - NAND2 and AND2 (pre-layout)
+* NAND2 : PMOS 20 lambda in parallel, NMOS 20 lambda in series
+* AND2  : NAND2 followed by 20/10 inverter (used for g_i and all CLA product terms)
+* Each output drives a 20/10 lambda inverter
+* Lambda = 0.09u, L = 2*Lambda = 0.18u
+
+.include "TSMC_180nm (2).txt"
+
+.param VDD=1.8
+.param LAMBDA=0.09u
+.param L=2*LAMBDA
+
+* SUPPLY
+VDD vdd 0 DC {VDD}
+
+* INPUTS (2 ns per step) : ab = 00 -> 10 -> 11 -> 10 -> 00 -> 01 -> 00
+* b switches while a = 1, so the series-NMOS worst case is measured
+Va a 0 PWL(0n 0 2n 0 2.02n 1.8 8n 1.8 8.02n 0)
+Vb b 0 PWL(0n 0 4n 0 4.02n 1.8 6n 1.8 6.02n 0 9n 0 9.02n 1.8 11n 1.8 11.02n 0)
+
+* ==========================================
+* NAND2 : ynand = not (a.b)
+* ==========================================
+MP1 ynand a vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MP2 ynand b vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN1 ynand a n1 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN2 n1 b 0 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+
+* ==========================================
+* AND2 = NAND2 + INV : yand = a.b
+* ==========================================
+MP3 x a vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MP4 x b vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN3 x a n2 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN4 n2 b 0 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MP5 yand x vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN5 yand x 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+
+* ==========================================
+* LOADS : 20/10 lambda inverters
+* ==========================================
+MPL1 l1 ynand vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MNL1 l1 ynand 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MPL2 l2 yand vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MNL2 l2 yand 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+
+* ==========================================
+* TRANSIENT ANALYSIS & MEASUREMENTS
+* ==========================================
+.tran 1p 13n
+.control
+run
+set curplottitle="geetha-2025102107-q3-nand2-and2"
+* worst case: series NMOS, switching the bottom input b while a = 1
+meas tran tphl_nand TRIG v(b) VAL=0.9 RISE=1 TARG v(ynand) VAL=0.9 FALL=1
+meas tran tplh_nand TRIG v(b) VAL=0.9 FALL=1 TARG v(ynand) VAL=0.9 RISE=1
+meas tran tplh_and  TRIG v(b) VAL=0.9 RISE=1 TARG v(yand)  VAL=0.9 RISE=1
+meas tran tphl_and  TRIG v(b) VAL=0.9 FALL=1 TARG v(yand)  VAL=0.9 FALL=1
+print tphl_nand tplh_nand tplh_and tphl_and
+plot v(a) v(b)+2 v(ynand)+4 v(yand)+6
+.endc
+.end

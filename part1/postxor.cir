@@ -1,0 +1,91 @@
+* Q5 - Static CMOS XOR2 with local inverters (POST-LAYOUT)
+* geetha-2025102107
+* output drives a 20/10 lambda inverter
+* DUT = netlist extracted from the Magic layout (ext2spice), incl. parasitic capacitances.
+* nfet/pfet -> CMOSN/CMOSP ; body/well nodes tied to gnd/vdd ; split rails merged.
+* Stimulus, load and measurements are IDENTICAL to the pre-layout deck for direct comparison.
+* Lambda = 0.09u, L = 2*Lambda = 0.18u
+
+.include "TSMC_180nm (2).txt"
+
+.param VDD=1.8
+.param LAMBDA=0.09u
+.param L=2*LAMBDA
+
+.global vdd
+
+* SUPPLY
+VDD vdd 0 DC {VDD}
+
+* ==========================================
+* EXTRACTED XOR2
+* ==========================================
+.subckt xor2_pl a b y
+M1000 0 a a_223_80# 0 CMOSN W=1.8u L=0.18u ad=0.81p pd=4.5u as=0.81p ps=2.7u
+M1001 y b a_199_145# vdd CMOSP W=3.6u L=0.18u ad=1.62p pd=4.5u as=1.62p ps=4.5u
+M1002 a_223_145# a y vdd CMOSP W=3.6u L=0.18u ad=1.62p pd=4.5u as=1.62p ps=4.5u
+M1003 vdd a_73_29# a_223_145# vdd CMOSP W=3.6u L=0.18u ad=1.62p pd=8.1u as=1.62p ps=4.5u
+M1004 a_199_80# a_73_29# 0 0 CMOSN W=1.8u L=0.18u ad=0.81p pd=2.7u as=0.81p ps=4.5u
+M1005 y a_71_145# a_199_80# 0 CMOSN W=1.8u L=0.18u ad=0.81p pd=2.7u as=0.81p ps=2.7u
+M1006 a_71_145# a 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=2.7u as=0.405p ps=2.7u
+M1007 a_73_29# b 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=2.7u as=0.405p ps=2.7u
+M1008 a_71_145# a vdd vdd CMOSP W=1.8u L=0.18u ad=0.81p pd=4.5u as=0.81p ps=4.5u
+M1009 a_73_29# b vdd vdd CMOSP W=1.8u L=0.18u ad=0.81p pd=4.5u as=0.81p ps=4.5u
+M1010 a_199_145# a_71_145# vdd vdd CMOSP W=3.6u L=0.18u ad=1.62p pd=4.5u as=1.62p ps=8.1u
+M1011 a_223_80# b y 0 CMOSN W=1.8u L=0.18u ad=0.81p pd=2.7u as=0.81p ps=4.5u
+C0 y a_73_29# 0.47166f
+C1 b 0 0.02749f
+C2 b vdd 0.06477f
+C3 vdd a 0.07058f
+C4 0 a_73_29# 0.02749f
+C5 a a_71_145# 0.02749f
+C6 vdd a_73_29# 0.06477f
+C7 a_71_145# y 0.02749f
+C9 b 0 0.0165f
+C10 a_71_145# vdd 0.11684f
+C11 a 0 0.0165f
+C12 a_73_29# 0 0.06529f
+C13 vdd a_73_29# 0.11684f
+C14 vdd a_71_145# 0.07655f
+C15 b a_73_29# 0.14676f
+C16 b a_71_145# 0.26361f
+C17 a y 0.36386f
+C18 a_71_145# a_73_29# 0.13746f
+C20 vdd a 0.07655f
+C21 y 0 0.04124f
+C22 vdd a_71_145# 0.04692f
+C23 vdd y 0.07644f
+C24 b vdd 0.07058f
+C25 a_73_29# vdd 0.04692f
+C26 a_71_145# 0 0.06529f
+C27 b a 0.2422f
+C28 b y 0.05498f
+C29 a a_73_29# 0.40224f
+.ends xor2_pl
+
+* INPUTS (2 ns per step) : ab = 00 -> 10 -> 11 -> 10 -> 00 -> 01 -> 00  (same as pre-layout)
+Va a 0 PWL(0n 0 2n 0 2.02n 1.8 8n 1.8 8.02n 0)
+Vb b 0 PWL(0n 0 4n 0 4.02n 1.8 6n 1.8 6.02n 0 9n 0 9.02n 1.8 11n 1.8 11.02n 0)
+X1 a b y xor2_pl
+
+* ==========================================
+* LOAD : 20/10 lambda inverter
+* ==========================================
+MPL yl y vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MNL yl y 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+
+* ==========================================
+* TRANSIENT ANALYSIS & MEASUREMENTS
+* ==========================================
+.tran 1p 13n
+.control
+run
+set curplottitle="geetha-2025102107-q5-post-xor2"
+meas tran tplh_xor TRIG v(a) VAL=0.9 RISE=1 TARG v(y) VAL=0.9 RISE=1
+meas tran tphl_xor TRIG v(b) VAL=0.9 RISE=1 TARG v(y) VAL=0.9 FALL=1
+print tplh_xor tphl_xor
+plot v(a) v(b)+2 v(y)+4
+.endc
+.end

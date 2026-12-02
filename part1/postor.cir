@@ -1,0 +1,190 @@
+* Q5 - OR2, OR3, OR4, OR5 carry gates (POST-LAYOUT)
+* geetha-2025102107
+* every output drives a 20/10 lambda inverter
+* DUT = netlist extracted from the Magic layout (ext2spice), incl. parasitic capacitances.
+* nfet/pfet -> CMOSN/CMOSP ; body/well nodes tied to gnd/vdd ; split rails merged.
+* Stimulus, load and measurements are IDENTICAL to the pre-layout deck for direct comparison.
+* Lambda = 0.09u, L = 2*Lambda = 0.18u
+
+.include "TSMC_180nm (2).txt"
+
+.param VDD=1.8
+.param LAMBDA=0.09u
+.param L=2*LAMBDA
+
+.global vdd
+
+* SUPPLY
+VDD vdd 0 DC {VDD}
+
+* ==========================================
+* EXTRACTED OR2
+* ==========================================
+.subckt or2_pl a b y
+M1000 a_16_52# a vdd vdd CMOSP W=3.6u L=0.18u ad=1.62p pd=4.5u as=1.62p ps=8.1u
+M1001 a_16_18# b a_16_52# vdd CMOSP W=3.6u L=0.18u ad=1.62p pd=8.1u as=1.62p ps=4.5u
+M1002 a_16_18# a 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=1.8u as=0.405p ps=2.7u
+M1003 0 b a_16_18# 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=2.7u as=0.405p ps=1.8u
+M1004 y a_16_18# 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=2.7u as=0.405p ps=2.7u
+M1005 y a_16_18# vdd vdd CMOSP W=1.8u L=0.18u ad=0.81p pd=4.5u as=0.81p ps=4.5u
+C0 0 a_16_18# 0.1732f
+C1 a vdd 0.06477f
+C2 a_16_18# a 0.02749f
+C3 a b 0.18186f
+C4 y vdd 0.16376f
+C5 a_16_18# y 0.02749f
+C6 a_16_18# vdd 0.18582f
+C7 0 a 0.02749f
+C8 vdd b 0.06477f
+C9 a_16_18# b 0.15281f
+C10 0 y 0.06358f
+.ends or2_pl
+* ==========================================
+* EXTRACTED OR3
+* ==========================================
+.subckt or3_pl a b c y
+M1000 y a_15_13# vdd vdd CMOSP W=1.8u L=0.18u ad=0.81p pd=4.5u as=0.81p ps=4.5u
+M1001 a_15_59# a vdd vdd CMOSP W=5.4u L=0.18u ad=2.43p pd=6.3u as=2.43p ps=11.7u
+M1002 a_27_59# b a_15_59# vdd CMOSP W=5.4u L=0.18u ad=2.43p pd=6.3u as=2.43p ps=6.3u
+M1003 a_15_13# a 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=1.8u as=0.405p ps=2.7u
+M1004 a_15_13# c a_27_59# vdd CMOSP W=5.4u L=0.18u ad=2.43p pd=11.7u as=2.43p ps=6.3u
+M1005 0 b a_15_13# 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=1.8u as=0.405p ps=1.8u
+M1006 a_15_13# c 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=2.7u as=0.405p ps=1.8u
+M1007 y a_15_13# 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=2.7u as=0.405p ps=2.7u
+C0 b c 0.25746f
+C1 0 y 0.06529f
+C2 a c 0.07657f
+C3 vdd a_15_13# 0.16462f
+C4 a b 0.17499f
+C5 vdd c 0.06477f
+C6 vdd b 0.06477f
+C7 vdd y 0.15002f
+C8 a_15_13# 0 0.27561f
+C9 a_15_13# c 0.2484f
+C10 a_15_13# b 0.07657f
+C11 vdd a 0.06477f
+C12 a_15_13# y 0.02749f
+.ends or3_pl
+* ==========================================
+* EXTRACTED OR4
+* ==========================================
+.subckt or4_pl a b c d y
+M1000 y a_16_13# 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=2.7u as=0.405p ps=2.7u
+M1001 y a_16_13# vdd vdd CMOSP W=1.8u L=0.18u ad=0.81p pd=4.5u as=0.81p ps=4.5u
+M1002 0 a a_16_13# 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=2.7u as=0.405p ps=1.8u
+M1003 a_16_13# d 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=1.8u as=0.405p ps=2.7u
+M1004 a_16_13# a a_40_62# vdd CMOSP W=7.2u L=0.18u ad=3.24p pd=15.3u as=3.24p ps=8.1u
+M1005 0 c a_16_13# 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=1.8u as=0.405p ps=1.8u
+M1006 a_16_62# d vdd vdd CMOSP W=7.2u L=0.18u ad=3.24p pd=8.1u as=3.24p ps=15.3u
+M1007 a_16_13# b 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=1.8u as=0.405p ps=1.8u
+M1008 a_28_62# c a_16_62# vdd CMOSP W=7.2u L=0.18u ad=3.24p pd=8.1u as=3.24p ps=8.1u
+M1009 a_40_62# b a_28_62# vdd CMOSP W=7.2u L=0.18u ad=3.24p pd=8.1u as=3.24p ps=8.1u
+C0 a c 0.07657f
+C1 vdd a 0.06477f
+C2 d a 0.07657f
+C3 a_16_13# a 0.13029f
+C4 vdd y 0.16376f
+C5 a_16_13# y 0.02749f
+C6 y 0 0.05155f
+C7 vdd c 0.06477f
+C8 d c 0.18186f
+C9 a_16_13# c 0.16465f
+C10 b a 0.34681f
+C11 vdd d 0.06477f
+C12 vdd a_16_13# 0.18466f
+C13 a_16_13# d 0.02749f
+C14 d 0 0.0165f
+C15 a_16_13# 0 0.36702f
+C16 b c 0.26434f
+C17 vdd b 0.06477f
+C18 d b 0.07657f
+C19 a_16_13# b 0.1028f
+.ends or4_pl
+* ==========================================
+* EXTRACTED OR5
+* ==========================================
+.subckt or5_pl a b c d e y
+M1000 y a_15_13# 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=2.7u as=0.405p ps=2.7u
+M1001 y a_15_13# vdd vdd CMOSP W=1.8u L=0.18u ad=0.81p pd=4.5u as=0.81p ps=4.5u
+M1002 a_15_13# e a_51_75# vdd CMOSP W=9u L=0.18u ad=4.05p pd=18.9u as=4.05p ps=9.9u
+M1003 a_15_75# a vdd vdd CMOSP W=9u L=0.18u ad=4.05p pd=9.9u as=4.05p ps=18.9u
+M1004 a_15_13# e 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=2.7u as=0.405p ps=1.8u
+M1005 a_27_75# b a_15_75# vdd CMOSP W=9u L=0.18u ad=4.05p pd=9.9u as=4.05p ps=9.9u
+M1006 a_15_13# a 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=1.8u as=0.405p ps=2.7u
+M1007 a_39_75# c a_27_75# vdd CMOSP W=9u L=0.18u ad=4.05p pd=9.9u as=4.05p ps=9.9u
+M1008 0 b a_15_13# 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=1.8u as=0.405p ps=1.8u
+M1009 a_51_75# d a_39_75# vdd CMOSP W=9u L=0.18u ad=4.05p pd=9.9u as=4.05p ps=9.9u
+M1010 a_15_13# c 0 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=1.8u as=0.405p ps=1.8u
+M1011 0 d a_15_13# 0 CMOSN W=0.9u L=0.18u ad=0.405p pd=1.8u as=0.405p ps=1.8u
+C0 vdd y 0.15002f
+C1 0 y 0.05155f
+C2 d a_15_13# 0.08969f
+C3 vdd a 0.06477f
+C4 e a 0.07657f
+C5 b a 0.17348f
+C6 c a 0.07657f
+C7 d vdd 0.06477f
+C8 d e 0.4209f
+C9 d b 0.07657f
+C10 c d 0.33843f
+C11 vdd a_15_13# 0.21501f
+C12 e a_15_13# 0.42646f
+C13 b a_15_13# 0.08969f
+C14 c a_15_13# 0.08969f
+C15 d a 0.07657f
+C16 0 a_15_13# 0.4873f
+C17 vdd e 0.06477f
+C18 b vdd 0.06477f
+C19 b e 0.07657f
+C20 c vdd 0.06477f
+C21 c e 0.07657f
+C22 c b 0.25595f
+C23 a_15_13# y 0.02749f
+.ends or5_pl
+
+* INPUTS : a b c d e count in binary through all 32 combinations (1 ns each)
+Va a 0 PULSE(0 1.8 1n 20p 20p 0.98n 2n)
+Vb b 0 PULSE(0 1.8 2n 20p 20p 1.98n 4n)
+Vc c 0 PULSE(0 1.8 4n 20p 20p 3.98n 8n)
+Vd d 0 PULSE(0 1.8 8n 20p 20p 7.98n 16n)
+Ve e 0 PULSE(0 1.8 16n 20p 20p 15.98n 32n)
+X2 a b y2 or2_pl
+X3 a b c y3 or3_pl
+X4 a b c d y4 or4_pl
+X5 a b c d e y5 or5_pl
+
+* ==========================================
+* LOADS : 20/10 lambda inverters
+* ==========================================
+MPL2 l2 y2 vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MNL2 l2 y2 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MPL3 l3 y3 vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MNL3 l3 y3 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MPL4 l4 y4 vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MNL4 l4 y4 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MPL5 l5 y5 vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MNL5 l5 y5 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+
+* ==========================================
+* TRANSIENT ANALYSIS & MEASUREMENTS
+* ==========================================
+.tran 1p 34n
+.control
+run
+set curplottitle="geetha-2025102107-q5-post-or2-or5"
+meas tran tplh_or5 TRIG v(a) VAL=0.9 RISE=1 TARG v(y5) VAL=0.9 RISE=1
+meas tran tphl_or5 TRIG v(e) VAL=0.9 FALL=1 TARG v(y5) VAL=0.9 FALL=1
+meas tran tplh_or2 TRIG v(a) VAL=0.9 RISE=1 TARG v(y2) VAL=0.9 RISE=1
+meas tran tphl_or2 TRIG v(b) VAL=0.9 FALL=1 TARG v(y2) VAL=0.9 FALL=1
+print tplh_or2 tphl_or2 tplh_or5 tphl_or5
+plot v(a) v(b)+2 v(c)+4 v(d)+6 v(e)+8 v(y2)+10 v(y3)+12 v(y4)+14 v(y5)+16
+.endc
+.end

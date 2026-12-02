@@ -1,0 +1,409 @@
+* Q6 - Complete circuit of Fig. 1(i) : 4-bit CLA adder with input and output registers (pre-layout)
+* geetha-2025102107
+* REAL WORST CASE version: B=0000, c0=1, A 1110 -> 1111 (only a0 changes)
+* Lambda = 0.09u, L = 2*Lambda = 0.18u ; all blocks sized exactly as in Q2/Q3 (and the layout)
+*
+*   a3..a0, b3..b0, c0 --> 9 TSPC DFFs --> 4-bit CLA (P/G -> CLA -> Sum) --> 5 TSPC DFFs --> S3..S0, Cout
+*   each registered sum bit drives a Wp/Wn = 20/10 lambda inverter (as specified)
+*
+* TIMING : clock period = TCLK (change ONE number below to test any frequency)
+*   clock rises at TCLK, 2TCLK, ... ; inputs change at mid-cycle, i.e. before the capturing edge
+*   vector k is captured by the input DFFs at edge (k+1) ; its sum is captured by the output
+*   DFFs at edge (k+2) -> exactly the "input available here / output must appear here" of Fig. 1(iii)
+*
+* TEST VECTORS
+*   cycle  0: A=1110 B=0000 c0=1  ->  Cout,S = 0,1111
+*   cycle  1: A=1111 B=0000 c0=1  ->  Cout,S = 1,0000
+*   cycle  2: A=1110 B=0000 c0=1  ->  Cout,S = 0,1111
+*   cycle  3: A=1111 B=0000 c0=1  ->  Cout,S = 1,0000
+*   cycle  4: A=1111 B=0001 c0=0  ->  Cout,S = 1,0000
+*   cycle  5: A=0000 B=0000 c0=0  ->  Cout,S = 0,0000
+*   cycle  6: A=0101 B=0011 c0=0  ->  Cout,S = 0,1000
+*   cycle  7: A=1001 B=0111 c0=1  ->  Cout,S = 1,0001
+*   cycle  8: A=1111 B=1111 c0=1  ->  Cout,S = 1,1111
+*   cycle  9: A=0110 B=1010 c0=0  ->  Cout,S = 1,0000
+*   cycle 10: A=0000 B=1111 c0=1  ->  Cout,S = 1,0000
+*   cycle 11: A=1000 B=1000 c0=1  ->  Cout,S = 1,0001
+*   cycle 12: A=1100 B=0011 c0=1  ->  Cout,S = 1,0000
+*   cycle 13: A=1010 B=0101 c0=0  ->  Cout,S = 0,1111
+*   cycles 0->1 and 2->3 are the REAL worst case : B=0000, c0=1, A 1110->1111 (only a0 changes)
+*   (S 1111->0000, Cout 0->1) ; cycle 1->2 is the reverse (A 1111->1110, S 0000->1111)
+*   expected outputs are the same as before, so the self-check is unchanged
+*
+* SELF CHECK : the registered outputs are compared with the expected sum every cycle (just before
+*   the next edge). "RESULT: PASS" means every vector is correct at this TCLK.
+
+.include "TSMC_180nm (2).txt"
+
+.param VDD=1.8
+.param LAMBDA=0.09u
+.param L=2*LAMBDA
+.param TCLK=2n          $ if you change this, change 'let tclkv' in .control too
+
+.global vdd
+
+* SUPPLY
+VDD vdd 0 DC {VDD}
+* ==========================================
+* GATE LIBRARY
+* ==========================================
+
+* ---- INVERTER : 20/10 ----
+.subckt inv in out
+MP out in vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN out in 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+.ends inv
+
+* ---- AND2 = NAND2 (PMOS 20 parallel, NMOS 20 series) + INV ----
+.subckt and2 a b y
+MP1 x a vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MP2 x b vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN1 x a n1 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN2 n1 b 0 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+XI x y inv
+.ends and2
+
+* ---- XOR2 : static, PMOS 40 (2 series), NMOS 20 (2 series), local inverters ----
+.subckt xor2 a b y
+XIA a abar inv
+XIB b bbar inv
+MP1 n1 a vdd vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MP2 y bbar n1 vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MP3 n2 abar vdd vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MP4 y b n2 vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MN1 y a n3 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN2 n3 b 0 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN3 y abar n4 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN4 n4 bbar 0 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+.ends xor2
+
+* ---- OR2 = NOR2 (PMOS 40 x2 series, NMOS 10 x2 parallel) + INV ----
+.subckt or2 a b y
+MP1 n1 a vdd vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MP2 x b n1 vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MN1 x a 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN2 x b 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+XI x y inv
+.ends or2
+
+* ---- OR3 = NOR3 (PMOS 60 x3 series, NMOS 10 x3 parallel) + INV ----
+.subckt or3 a b c y
+MP1 n1 a vdd vdd CMOSP W={60*LAMBDA} L={L}
++ AS={5*60*LAMBDA*LAMBDA} PS={10*LAMBDA+2*60*LAMBDA} AD={5*60*LAMBDA*LAMBDA} PD={10*LAMBDA+2*60*LAMBDA}
+MP2 n2 b n1 vdd CMOSP W={60*LAMBDA} L={L}
++ AS={5*60*LAMBDA*LAMBDA} PS={10*LAMBDA+2*60*LAMBDA} AD={5*60*LAMBDA*LAMBDA} PD={10*LAMBDA+2*60*LAMBDA}
+MP3 x c n2 vdd CMOSP W={60*LAMBDA} L={L}
++ AS={5*60*LAMBDA*LAMBDA} PS={10*LAMBDA+2*60*LAMBDA} AD={5*60*LAMBDA*LAMBDA} PD={10*LAMBDA+2*60*LAMBDA}
+MN1 x a 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN2 x b 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN3 x c 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+XI x y inv
+.ends or3
+
+* ---- OR4 = NOR4 (PMOS 80 x4 series, NMOS 10 x4 parallel) + INV ----
+.subckt or4 a b c d y
+MP1 n1 a vdd vdd CMOSP W={80*LAMBDA} L={L}
++ AS={5*80*LAMBDA*LAMBDA} PS={10*LAMBDA+2*80*LAMBDA} AD={5*80*LAMBDA*LAMBDA} PD={10*LAMBDA+2*80*LAMBDA}
+MP2 n2 b n1 vdd CMOSP W={80*LAMBDA} L={L}
++ AS={5*80*LAMBDA*LAMBDA} PS={10*LAMBDA+2*80*LAMBDA} AD={5*80*LAMBDA*LAMBDA} PD={10*LAMBDA+2*80*LAMBDA}
+MP3 n3 c n2 vdd CMOSP W={80*LAMBDA} L={L}
++ AS={5*80*LAMBDA*LAMBDA} PS={10*LAMBDA+2*80*LAMBDA} AD={5*80*LAMBDA*LAMBDA} PD={10*LAMBDA+2*80*LAMBDA}
+MP4 x d n3 vdd CMOSP W={80*LAMBDA} L={L}
++ AS={5*80*LAMBDA*LAMBDA} PS={10*LAMBDA+2*80*LAMBDA} AD={5*80*LAMBDA*LAMBDA} PD={10*LAMBDA+2*80*LAMBDA}
+MN1 x a 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN2 x b 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN3 x c 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN4 x d 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+XI x y inv
+.ends or4
+
+* ---- OR5 = NOR5 (PMOS 100 x5 series, NMOS 10 x5 parallel) + INV ----
+.subckt or5 a b c d e y
+MP1 n1 a vdd vdd CMOSP W={100*LAMBDA} L={L}
++ AS={5*100*LAMBDA*LAMBDA} PS={10*LAMBDA+2*100*LAMBDA} AD={5*100*LAMBDA*LAMBDA} PD={10*LAMBDA+2*100*LAMBDA}
+MP2 n2 b n1 vdd CMOSP W={100*LAMBDA} L={L}
++ AS={5*100*LAMBDA*LAMBDA} PS={10*LAMBDA+2*100*LAMBDA} AD={5*100*LAMBDA*LAMBDA} PD={10*LAMBDA+2*100*LAMBDA}
+MP3 n3 c n2 vdd CMOSP W={100*LAMBDA} L={L}
++ AS={5*100*LAMBDA*LAMBDA} PS={10*LAMBDA+2*100*LAMBDA} AD={5*100*LAMBDA*LAMBDA} PD={10*LAMBDA+2*100*LAMBDA}
+MP4 n4 d n3 vdd CMOSP W={100*LAMBDA} L={L}
++ AS={5*100*LAMBDA*LAMBDA} PS={10*LAMBDA+2*100*LAMBDA} AD={5*100*LAMBDA*LAMBDA} PD={10*LAMBDA+2*100*LAMBDA}
+MP5 x e n4 vdd CMOSP W={100*LAMBDA} L={L}
++ AS={5*100*LAMBDA*LAMBDA} PS={10*LAMBDA+2*100*LAMBDA} AD={5*100*LAMBDA*LAMBDA} PD={10*LAMBDA+2*100*LAMBDA}
+MN1 x a 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN2 x b 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN3 x c 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN4 x d 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN5 x e 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+XI x y inv
+.ends or5
+
+
+* ---- TSPC positive-edge D flip-flop (11 T) ----
+.subckt dff d clk q
+MP1 n1 d vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MP2 x clk n1 vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN1 x d 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MP3 y clk vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN2 y x n2 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN3 n2 clk 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MP4 z y vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN4 z clk n3 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN5 n3 y 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MP5 q z vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN6 q z 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+.ends dff
+
+* ==========================================
+* CLOCK
+* ==========================================
+VCLK clk 0 PULSE(0 1.8 {TCLK} 50p 50p {TCLK/2-50p} {TCLK})
+
+* ==========================================
+* INPUTS (applied at mid-cycle)
+* ==========================================
+VINA0 a0d 0 PWL(0 0 {0*TCLK+0.5*TCLK} 0 {0*TCLK+0.5*TCLK+20p} 0 {1*TCLK+0.5*TCLK} 0 {1*TCLK+0.5*TCLK+20p} 1.8 {2*TCLK+0.5*TCLK} 1.8 {2*TCLK+0.5*TCLK+20p} 0 {3*TCLK+0.5*TCLK} 0 {3*TCLK+0.5*TCLK+20p} 1.8 {4*TCLK+0.5*TCLK} 1.8 {4*TCLK+0.5*TCLK+20p} 1.8 {5*TCLK+0.5*TCLK} 1.8 {5*TCLK+0.5*TCLK+20p} 0 {6*TCLK+0.5*TCLK} 0 {6*TCLK+0.5*TCLK+20p} 1.8 {7*TCLK+0.5*TCLK} 1.8 {7*TCLK+0.5*TCLK+20p} 1.8 {8*TCLK+0.5*TCLK} 1.8 {8*TCLK+0.5*TCLK+20p} 1.8 {9*TCLK+0.5*TCLK} 1.8 {9*TCLK+0.5*TCLK+20p} 0 {10*TCLK+0.5*TCLK} 0 {10*TCLK+0.5*TCLK+20p} 0 {11*TCLK+0.5*TCLK} 0 {11*TCLK+0.5*TCLK+20p} 0 {12*TCLK+0.5*TCLK} 0 {12*TCLK+0.5*TCLK+20p} 0 {13*TCLK+0.5*TCLK} 0 {13*TCLK+0.5*TCLK+20p} 0)
+VINA1 a1d 0 PWL(0 0 {0*TCLK+0.5*TCLK} 0 {0*TCLK+0.5*TCLK+20p} 1.8 {1*TCLK+0.5*TCLK} 1.8 {1*TCLK+0.5*TCLK+20p} 1.8 {2*TCLK+0.5*TCLK} 1.8 {2*TCLK+0.5*TCLK+20p} 1.8 {3*TCLK+0.5*TCLK} 1.8 {3*TCLK+0.5*TCLK+20p} 1.8 {4*TCLK+0.5*TCLK} 1.8 {4*TCLK+0.5*TCLK+20p} 1.8 {5*TCLK+0.5*TCLK} 1.8 {5*TCLK+0.5*TCLK+20p} 0 {6*TCLK+0.5*TCLK} 0 {6*TCLK+0.5*TCLK+20p} 0 {7*TCLK+0.5*TCLK} 0 {7*TCLK+0.5*TCLK+20p} 0 {8*TCLK+0.5*TCLK} 0 {8*TCLK+0.5*TCLK+20p} 1.8 {9*TCLK+0.5*TCLK} 1.8 {9*TCLK+0.5*TCLK+20p} 1.8 {10*TCLK+0.5*TCLK} 1.8 {10*TCLK+0.5*TCLK+20p} 0 {11*TCLK+0.5*TCLK} 0 {11*TCLK+0.5*TCLK+20p} 0 {12*TCLK+0.5*TCLK} 0 {12*TCLK+0.5*TCLK+20p} 0 {13*TCLK+0.5*TCLK} 0 {13*TCLK+0.5*TCLK+20p} 1.8)
+VINA2 a2d 0 PWL(0 0 {0*TCLK+0.5*TCLK} 0 {0*TCLK+0.5*TCLK+20p} 1.8 {1*TCLK+0.5*TCLK} 1.8 {1*TCLK+0.5*TCLK+20p} 1.8 {2*TCLK+0.5*TCLK} 1.8 {2*TCLK+0.5*TCLK+20p} 1.8 {3*TCLK+0.5*TCLK} 1.8 {3*TCLK+0.5*TCLK+20p} 1.8 {4*TCLK+0.5*TCLK} 1.8 {4*TCLK+0.5*TCLK+20p} 1.8 {5*TCLK+0.5*TCLK} 1.8 {5*TCLK+0.5*TCLK+20p} 0 {6*TCLK+0.5*TCLK} 0 {6*TCLK+0.5*TCLK+20p} 1.8 {7*TCLK+0.5*TCLK} 1.8 {7*TCLK+0.5*TCLK+20p} 0 {8*TCLK+0.5*TCLK} 0 {8*TCLK+0.5*TCLK+20p} 1.8 {9*TCLK+0.5*TCLK} 1.8 {9*TCLK+0.5*TCLK+20p} 1.8 {10*TCLK+0.5*TCLK} 1.8 {10*TCLK+0.5*TCLK+20p} 0 {11*TCLK+0.5*TCLK} 0 {11*TCLK+0.5*TCLK+20p} 0 {12*TCLK+0.5*TCLK} 0 {12*TCLK+0.5*TCLK+20p} 1.8 {13*TCLK+0.5*TCLK} 1.8 {13*TCLK+0.5*TCLK+20p} 0)
+VINA3 a3d 0 PWL(0 0 {0*TCLK+0.5*TCLK} 0 {0*TCLK+0.5*TCLK+20p} 1.8 {1*TCLK+0.5*TCLK} 1.8 {1*TCLK+0.5*TCLK+20p} 1.8 {2*TCLK+0.5*TCLK} 1.8 {2*TCLK+0.5*TCLK+20p} 1.8 {3*TCLK+0.5*TCLK} 1.8 {3*TCLK+0.5*TCLK+20p} 1.8 {4*TCLK+0.5*TCLK} 1.8 {4*TCLK+0.5*TCLK+20p} 1.8 {5*TCLK+0.5*TCLK} 1.8 {5*TCLK+0.5*TCLK+20p} 0 {6*TCLK+0.5*TCLK} 0 {6*TCLK+0.5*TCLK+20p} 0 {7*TCLK+0.5*TCLK} 0 {7*TCLK+0.5*TCLK+20p} 1.8 {8*TCLK+0.5*TCLK} 1.8 {8*TCLK+0.5*TCLK+20p} 1.8 {9*TCLK+0.5*TCLK} 1.8 {9*TCLK+0.5*TCLK+20p} 0 {10*TCLK+0.5*TCLK} 0 {10*TCLK+0.5*TCLK+20p} 0 {11*TCLK+0.5*TCLK} 0 {11*TCLK+0.5*TCLK+20p} 1.8 {12*TCLK+0.5*TCLK} 1.8 {12*TCLK+0.5*TCLK+20p} 1.8 {13*TCLK+0.5*TCLK} 1.8 {13*TCLK+0.5*TCLK+20p} 1.8)
+VINB0 b0d 0 PWL(0 0 {0*TCLK+0.5*TCLK} 0 {0*TCLK+0.5*TCLK+20p} 0 {1*TCLK+0.5*TCLK} 0 {1*TCLK+0.5*TCLK+20p} 0 {2*TCLK+0.5*TCLK} 0 {2*TCLK+0.5*TCLK+20p} 0 {3*TCLK+0.5*TCLK} 0 {3*TCLK+0.5*TCLK+20p} 0 {4*TCLK+0.5*TCLK} 0 {4*TCLK+0.5*TCLK+20p} 1.8 {5*TCLK+0.5*TCLK} 1.8 {5*TCLK+0.5*TCLK+20p} 0 {6*TCLK+0.5*TCLK} 0 {6*TCLK+0.5*TCLK+20p} 1.8 {7*TCLK+0.5*TCLK} 1.8 {7*TCLK+0.5*TCLK+20p} 1.8 {8*TCLK+0.5*TCLK} 1.8 {8*TCLK+0.5*TCLK+20p} 1.8 {9*TCLK+0.5*TCLK} 1.8 {9*TCLK+0.5*TCLK+20p} 0 {10*TCLK+0.5*TCLK} 0 {10*TCLK+0.5*TCLK+20p} 1.8 {11*TCLK+0.5*TCLK} 1.8 {11*TCLK+0.5*TCLK+20p} 0 {12*TCLK+0.5*TCLK} 0 {12*TCLK+0.5*TCLK+20p} 1.8 {13*TCLK+0.5*TCLK} 1.8 {13*TCLK+0.5*TCLK+20p} 1.8)
+VINB1 b1d 0 PWL(0 0 {0*TCLK+0.5*TCLK} 0 {0*TCLK+0.5*TCLK+20p} 0 {1*TCLK+0.5*TCLK} 0 {1*TCLK+0.5*TCLK+20p} 0 {2*TCLK+0.5*TCLK} 0 {2*TCLK+0.5*TCLK+20p} 0 {3*TCLK+0.5*TCLK} 0 {3*TCLK+0.5*TCLK+20p} 0 {4*TCLK+0.5*TCLK} 0 {4*TCLK+0.5*TCLK+20p} 0 {5*TCLK+0.5*TCLK} 0 {5*TCLK+0.5*TCLK+20p} 0 {6*TCLK+0.5*TCLK} 0 {6*TCLK+0.5*TCLK+20p} 1.8 {7*TCLK+0.5*TCLK} 1.8 {7*TCLK+0.5*TCLK+20p} 1.8 {8*TCLK+0.5*TCLK} 1.8 {8*TCLK+0.5*TCLK+20p} 1.8 {9*TCLK+0.5*TCLK} 1.8 {9*TCLK+0.5*TCLK+20p} 1.8 {10*TCLK+0.5*TCLK} 1.8 {10*TCLK+0.5*TCLK+20p} 1.8 {11*TCLK+0.5*TCLK} 1.8 {11*TCLK+0.5*TCLK+20p} 0 {12*TCLK+0.5*TCLK} 0 {12*TCLK+0.5*TCLK+20p} 1.8 {13*TCLK+0.5*TCLK} 1.8 {13*TCLK+0.5*TCLK+20p} 0)
+VINB2 b2d 0 PWL(0 0 {0*TCLK+0.5*TCLK} 0 {0*TCLK+0.5*TCLK+20p} 0 {1*TCLK+0.5*TCLK} 0 {1*TCLK+0.5*TCLK+20p} 0 {2*TCLK+0.5*TCLK} 0 {2*TCLK+0.5*TCLK+20p} 0 {3*TCLK+0.5*TCLK} 0 {3*TCLK+0.5*TCLK+20p} 0 {4*TCLK+0.5*TCLK} 0 {4*TCLK+0.5*TCLK+20p} 0 {5*TCLK+0.5*TCLK} 0 {5*TCLK+0.5*TCLK+20p} 0 {6*TCLK+0.5*TCLK} 0 {6*TCLK+0.5*TCLK+20p} 0 {7*TCLK+0.5*TCLK} 0 {7*TCLK+0.5*TCLK+20p} 1.8 {8*TCLK+0.5*TCLK} 1.8 {8*TCLK+0.5*TCLK+20p} 1.8 {9*TCLK+0.5*TCLK} 1.8 {9*TCLK+0.5*TCLK+20p} 0 {10*TCLK+0.5*TCLK} 0 {10*TCLK+0.5*TCLK+20p} 1.8 {11*TCLK+0.5*TCLK} 1.8 {11*TCLK+0.5*TCLK+20p} 0 {12*TCLK+0.5*TCLK} 0 {12*TCLK+0.5*TCLK+20p} 0 {13*TCLK+0.5*TCLK} 0 {13*TCLK+0.5*TCLK+20p} 1.8)
+VINB3 b3d 0 PWL(0 0 {0*TCLK+0.5*TCLK} 0 {0*TCLK+0.5*TCLK+20p} 0 {1*TCLK+0.5*TCLK} 0 {1*TCLK+0.5*TCLK+20p} 0 {2*TCLK+0.5*TCLK} 0 {2*TCLK+0.5*TCLK+20p} 0 {3*TCLK+0.5*TCLK} 0 {3*TCLK+0.5*TCLK+20p} 0 {4*TCLK+0.5*TCLK} 0 {4*TCLK+0.5*TCLK+20p} 0 {5*TCLK+0.5*TCLK} 0 {5*TCLK+0.5*TCLK+20p} 0 {6*TCLK+0.5*TCLK} 0 {6*TCLK+0.5*TCLK+20p} 0 {7*TCLK+0.5*TCLK} 0 {7*TCLK+0.5*TCLK+20p} 0 {8*TCLK+0.5*TCLK} 0 {8*TCLK+0.5*TCLK+20p} 1.8 {9*TCLK+0.5*TCLK} 1.8 {9*TCLK+0.5*TCLK+20p} 1.8 {10*TCLK+0.5*TCLK} 1.8 {10*TCLK+0.5*TCLK+20p} 1.8 {11*TCLK+0.5*TCLK} 1.8 {11*TCLK+0.5*TCLK+20p} 1.8 {12*TCLK+0.5*TCLK} 1.8 {12*TCLK+0.5*TCLK+20p} 0 {13*TCLK+0.5*TCLK} 0 {13*TCLK+0.5*TCLK+20p} 0)
+VINC0 c0d 0 PWL(0 0 {0*TCLK+0.5*TCLK} 0 {0*TCLK+0.5*TCLK+20p} 1.8 {1*TCLK+0.5*TCLK} 1.8 {1*TCLK+0.5*TCLK+20p} 1.8 {2*TCLK+0.5*TCLK} 1.8 {2*TCLK+0.5*TCLK+20p} 1.8 {3*TCLK+0.5*TCLK} 1.8 {3*TCLK+0.5*TCLK+20p} 1.8 {4*TCLK+0.5*TCLK} 1.8 {4*TCLK+0.5*TCLK+20p} 0 {5*TCLK+0.5*TCLK} 0 {5*TCLK+0.5*TCLK+20p} 0 {6*TCLK+0.5*TCLK} 0 {6*TCLK+0.5*TCLK+20p} 0 {7*TCLK+0.5*TCLK} 0 {7*TCLK+0.5*TCLK+20p} 1.8 {8*TCLK+0.5*TCLK} 1.8 {8*TCLK+0.5*TCLK+20p} 1.8 {9*TCLK+0.5*TCLK} 1.8 {9*TCLK+0.5*TCLK+20p} 0 {10*TCLK+0.5*TCLK} 0 {10*TCLK+0.5*TCLK+20p} 1.8 {11*TCLK+0.5*TCLK} 1.8 {11*TCLK+0.5*TCLK+20p} 1.8 {12*TCLK+0.5*TCLK} 1.8 {12*TCLK+0.5*TCLK+20p} 1.8 {13*TCLK+0.5*TCLK} 1.8 {13*TCLK+0.5*TCLK+20p} 0)
+
+* ==========================================
+* INPUT REGISTERS (9 x TSPC DFF)
+* ==========================================
+XDA0 a0d clk a0 dff
+XDA1 a1d clk a1 dff
+XDA2 a2d clk a2 dff
+XDA3 a3d clk a3 dff
+XDB0 b0d clk b0 dff
+XDB1 b1d clk b1 dff
+XDB2 b2d clk b2 dff
+XDB3 b3d clk b3 dff
+XDC0 c0d clk c0 dff
+
+* ==========================================
+* 4-BIT CARRY LOOK-AHEAD ADDER
+* ==========================================
+* ---- Propagate & Generate ----
+XP0 a0 b0 p0 xor2
+XP1 a1 b1 p1 xor2
+XP2 a2 b2 p2 xor2
+XP3 a3 b3 p3 xor2
+XG0 a0 b0 g0 and2
+XG1 a1 b1 g1 and2
+XG2 a2 b2 g2 and2
+XG3 a3 b3 g3 and2
+
+* ---- Carry look-ahead product terms (AND2 chain, fan-in 2) ----
+XT1  p0 c0       p0c0       and2
+XT2  p1 g0       p1g0       and2
+XT3  p1 p0c0     p1p0c0     and2
+XT4  p2 g1       p2g1       and2
+XT5  p2 p1g0     p2p1g0     and2
+XT6  p2 p1p0c0   p2p1p0c0   and2
+XT7  p3 g2       p3g2       and2
+XT8  p3 p2g1     p3p2g1     and2
+XT9  p3 p2p1g0   p3p2p1g0   and2
+XT10 p3 p2p1p0c0 p3p2p1p0c0 and2
+
+* ---- Carries ----
+* c1 = g0 + p0c0
+XC1 g0 p0c0 c1 or2
+* c2 = g1 + p1g0 + p1p0c0
+XC2 g1 p1g0 p1p0c0 c2 or3
+* c3 = g2 + p2g1 + p2p1g0 + p2p1p0c0
+XC3 g2 p2g1 p2p1g0 p2p1p0c0 c3 or4
+* c4 = g3 + p3g2 + p3p2g1 + p3p2p1g0 + p3p2p1p0c0
+XC4 g3 p3g2 p3p2g1 p3p2p1g0 p3p2p1p0c0 c4 or5
+
+* ---- Sum ----
+XS0 p0 c0 s0 xor2
+XS1 p1 c1 s1 xor2
+XS2 p2 c2 s2 xor2
+XS3 p3 c3 s3 xor2
+
+
+* ==========================================
+* OUTPUT REGISTERS (5 x TSPC DFF)
+* ==========================================
+XDS0 s0 clk s0q dff
+XDS1 s1 clk s1q dff
+XDS2 s2 clk s2q dff
+XDS3 s3 clk s3q dff
+XDCO c4 clk cout dff
+
+* ==========================================
+* SPECIFIED LOADS : 20/10 lambda inverters on the registered sum bits
+* ==========================================
+XL0 s0q l0 inv
+XL1 s1q l1 inv
+XL2 s2q l2 inv
+XL3 s3q l3 inv
+XL4 cout l4 inv
+
+* ==========================================
+* SELF CHECK : expected registered outputs
+* ==========================================
+VEXS0 es0 0 PWL(0 0 {0*TCLK+2.5*TCLK} 0 {0*TCLK+2.5*TCLK+20p} 1.8 {1*TCLK+2.5*TCLK} 1.8 {1*TCLK+2.5*TCLK+20p} 0 {2*TCLK+2.5*TCLK} 0 {2*TCLK+2.5*TCLK+20p} 1.8 {3*TCLK+2.5*TCLK} 1.8 {3*TCLK+2.5*TCLK+20p} 0 {4*TCLK+2.5*TCLK} 0 {4*TCLK+2.5*TCLK+20p} 0 {5*TCLK+2.5*TCLK} 0 {5*TCLK+2.5*TCLK+20p} 0 {6*TCLK+2.5*TCLK} 0 {6*TCLK+2.5*TCLK+20p} 0 {7*TCLK+2.5*TCLK} 0 {7*TCLK+2.5*TCLK+20p} 1.8 {8*TCLK+2.5*TCLK} 1.8 {8*TCLK+2.5*TCLK+20p} 1.8 {9*TCLK+2.5*TCLK} 1.8 {9*TCLK+2.5*TCLK+20p} 0 {10*TCLK+2.5*TCLK} 0 {10*TCLK+2.5*TCLK+20p} 0 {11*TCLK+2.5*TCLK} 0 {11*TCLK+2.5*TCLK+20p} 1.8 {12*TCLK+2.5*TCLK} 1.8 {12*TCLK+2.5*TCLK+20p} 0 {13*TCLK+2.5*TCLK} 0 {13*TCLK+2.5*TCLK+20p} 1.8)
+VEXS1 es1 0 PWL(0 0 {0*TCLK+2.5*TCLK} 0 {0*TCLK+2.5*TCLK+20p} 1.8 {1*TCLK+2.5*TCLK} 1.8 {1*TCLK+2.5*TCLK+20p} 0 {2*TCLK+2.5*TCLK} 0 {2*TCLK+2.5*TCLK+20p} 1.8 {3*TCLK+2.5*TCLK} 1.8 {3*TCLK+2.5*TCLK+20p} 0 {4*TCLK+2.5*TCLK} 0 {4*TCLK+2.5*TCLK+20p} 0 {5*TCLK+2.5*TCLK} 0 {5*TCLK+2.5*TCLK+20p} 0 {6*TCLK+2.5*TCLK} 0 {6*TCLK+2.5*TCLK+20p} 0 {7*TCLK+2.5*TCLK} 0 {7*TCLK+2.5*TCLK+20p} 0 {8*TCLK+2.5*TCLK} 0 {8*TCLK+2.5*TCLK+20p} 1.8 {9*TCLK+2.5*TCLK} 1.8 {9*TCLK+2.5*TCLK+20p} 0 {10*TCLK+2.5*TCLK} 0 {10*TCLK+2.5*TCLK+20p} 0 {11*TCLK+2.5*TCLK} 0 {11*TCLK+2.5*TCLK+20p} 0 {12*TCLK+2.5*TCLK} 0 {12*TCLK+2.5*TCLK+20p} 0 {13*TCLK+2.5*TCLK} 0 {13*TCLK+2.5*TCLK+20p} 1.8)
+VEXS2 es2 0 PWL(0 0 {0*TCLK+2.5*TCLK} 0 {0*TCLK+2.5*TCLK+20p} 1.8 {1*TCLK+2.5*TCLK} 1.8 {1*TCLK+2.5*TCLK+20p} 0 {2*TCLK+2.5*TCLK} 0 {2*TCLK+2.5*TCLK+20p} 1.8 {3*TCLK+2.5*TCLK} 1.8 {3*TCLK+2.5*TCLK+20p} 0 {4*TCLK+2.5*TCLK} 0 {4*TCLK+2.5*TCLK+20p} 0 {5*TCLK+2.5*TCLK} 0 {5*TCLK+2.5*TCLK+20p} 0 {6*TCLK+2.5*TCLK} 0 {6*TCLK+2.5*TCLK+20p} 0 {7*TCLK+2.5*TCLK} 0 {7*TCLK+2.5*TCLK+20p} 0 {8*TCLK+2.5*TCLK} 0 {8*TCLK+2.5*TCLK+20p} 1.8 {9*TCLK+2.5*TCLK} 1.8 {9*TCLK+2.5*TCLK+20p} 0 {10*TCLK+2.5*TCLK} 0 {10*TCLK+2.5*TCLK+20p} 0 {11*TCLK+2.5*TCLK} 0 {11*TCLK+2.5*TCLK+20p} 0 {12*TCLK+2.5*TCLK} 0 {12*TCLK+2.5*TCLK+20p} 0 {13*TCLK+2.5*TCLK} 0 {13*TCLK+2.5*TCLK+20p} 1.8)
+VEXS3 es3 0 PWL(0 0 {0*TCLK+2.5*TCLK} 0 {0*TCLK+2.5*TCLK+20p} 1.8 {1*TCLK+2.5*TCLK} 1.8 {1*TCLK+2.5*TCLK+20p} 0 {2*TCLK+2.5*TCLK} 0 {2*TCLK+2.5*TCLK+20p} 1.8 {3*TCLK+2.5*TCLK} 1.8 {3*TCLK+2.5*TCLK+20p} 0 {4*TCLK+2.5*TCLK} 0 {4*TCLK+2.5*TCLK+20p} 0 {5*TCLK+2.5*TCLK} 0 {5*TCLK+2.5*TCLK+20p} 0 {6*TCLK+2.5*TCLK} 0 {6*TCLK+2.5*TCLK+20p} 1.8 {7*TCLK+2.5*TCLK} 1.8 {7*TCLK+2.5*TCLK+20p} 0 {8*TCLK+2.5*TCLK} 0 {8*TCLK+2.5*TCLK+20p} 1.8 {9*TCLK+2.5*TCLK} 1.8 {9*TCLK+2.5*TCLK+20p} 0 {10*TCLK+2.5*TCLK} 0 {10*TCLK+2.5*TCLK+20p} 0 {11*TCLK+2.5*TCLK} 0 {11*TCLK+2.5*TCLK+20p} 0 {12*TCLK+2.5*TCLK} 0 {12*TCLK+2.5*TCLK+20p} 0 {13*TCLK+2.5*TCLK} 0 {13*TCLK+2.5*TCLK+20p} 1.8)
+VEXC ecout 0 PWL(0 0 {0*TCLK+2.5*TCLK} 0 {0*TCLK+2.5*TCLK+20p} 0 {1*TCLK+2.5*TCLK} 0 {1*TCLK+2.5*TCLK+20p} 1.8 {2*TCLK+2.5*TCLK} 1.8 {2*TCLK+2.5*TCLK+20p} 0 {3*TCLK+2.5*TCLK} 0 {3*TCLK+2.5*TCLK+20p} 1.8 {4*TCLK+2.5*TCLK} 1.8 {4*TCLK+2.5*TCLK+20p} 1.8 {5*TCLK+2.5*TCLK} 1.8 {5*TCLK+2.5*TCLK+20p} 0 {6*TCLK+2.5*TCLK} 0 {6*TCLK+2.5*TCLK+20p} 0 {7*TCLK+2.5*TCLK} 0 {7*TCLK+2.5*TCLK+20p} 1.8 {8*TCLK+2.5*TCLK} 1.8 {8*TCLK+2.5*TCLK+20p} 1.8 {9*TCLK+2.5*TCLK} 1.8 {9*TCLK+2.5*TCLK+20p} 1.8 {10*TCLK+2.5*TCLK} 1.8 {10*TCLK+2.5*TCLK+20p} 1.8 {11*TCLK+2.5*TCLK} 1.8 {11*TCLK+2.5*TCLK+20p} 1.8 {12*TCLK+2.5*TCLK} 1.8 {12*TCLK+2.5*TCLK+20p} 1.8 {13*TCLK+2.5*TCLK} 1.8 {13*TCLK+2.5*TCLK+20p} 0)
+VSAMP samp 0 PULSE(0 1 {2.8*TCLK} 1p 1p {0.15*TCLK} {TCLK})
+BERR err 0 V = (abs(v(s0q)-v(es0))+abs(v(s1q)-v(es1))+abs(v(s2q)-v(es2))+abs(v(s3q)-v(es3))+abs(v(cout)-v(ecout)))*v(samp)
+
+* ==========================================
+* TRANSIENT ANALYSIS & MEASUREMENTS
+* ==========================================
+.tran 2p {16.5*TCLK}
+.control
+run
+* >>> keep this equal to .param TCLK at the top of the file <<<
+let tclkv = 2n
+let tdv = 1.6*tclkv
+let x1 = 1.8*tclkv
+let x2 = 3*tclkv
+set curplottitle="geetha-2025102107-q6-cla4-full-wc"
+
+* ---------- functional check ----------
+meas tran maxerr MAX v(err)
+
+* ---------- REAL worst case : B=0000, c0=1, A 1110->1111 captured at edge 2 ----------
+* clock edge 2 -> a0 rising (DFF clock-to-Q) : this edge starts the worst-case path
+meas tran tcq_a0r TRIG v(clk) VAL=0.9 RISE=2 TARG v(a0) VAL=0.9 RISE=1 TD=$&tdv
+* clock edge 3 -> a0 falling (A 1111 -> 1110)
+meas tran tcq_a0f TRIG v(clk) VAL=0.9 RISE=3 TARG v(a0) VAL=0.9 FALL=1 TD=$&tdv
+let tcq_max = tcq_a0r
+if tcq_a0f gt tcq_max
+  let tcq_max = tcq_a0f
+end
+* a0 -> adder outputs (combinational CLA delay) : a0 -> p0 -> AND2 chain -> c3/c4 -> S3
+meas tran tphl_s0 TRIG v(a0) VAL=0.9 RISE=1 TD=$&tdv TARG v(s0) VAL=0.9 FALL=1 TD=$&tdv
+meas tran tphl_s1 TRIG v(a0) VAL=0.9 RISE=1 TD=$&tdv TARG v(s1) VAL=0.9 FALL=1 TD=$&tdv
+meas tran tphl_s2 TRIG v(a0) VAL=0.9 RISE=1 TD=$&tdv TARG v(s2) VAL=0.9 FALL=1 TD=$&tdv
+meas tran tphl_s3 TRIG v(a0) VAL=0.9 RISE=1 TD=$&tdv TARG v(s3) VAL=0.9 FALL=1 TD=$&tdv
+meas tran tplh_c4 TRIG v(a0) VAL=0.9 RISE=1 TD=$&tdv TARG v(c4) VAL=0.9 RISE=1 TD=$&tdv
+* a0 1->0 (cycle 2) : outputs return
+meas tran tplh_s3 TRIG v(a0) VAL=0.9 FALL=1 TD=$&tdv TARG v(s3) VAL=0.9 RISE=1 TD=$&tdv
+meas tran tphl_c4 TRIG v(a0) VAL=0.9 FALL=1 TD=$&tdv TARG v(c4) VAL=0.9 FALL=1 TD=$&tdv
+* direct clock edge -> S3 / C4 (DFF + adder in one number)
+meas tran ck_s3f TRIG v(clk) VAL=0.9 RISE=2 TARG v(s3) VAL=0.9 FALL=1 TD=$&tdv
+meas tran ck_s3r TRIG v(clk) VAL=0.9 RISE=3 TARG v(s3) VAL=0.9 RISE=1 TD=$&tdv
+meas tran ck_c4r TRIG v(clk) VAL=0.9 RISE=2 TARG v(c4) VAL=0.9 RISE=1 TD=$&tdv
+meas tran ck_c4f TRIG v(clk) VAL=0.9 RISE=3 TARG v(c4) VAL=0.9 FALL=1 TD=$&tdv
+let ck_max = ck_s3f
+if ck_s3r gt ck_max
+  let ck_max = ck_s3r
+end
+if ck_c4r gt ck_max
+  let ck_max = ck_c4r
+end
+if ck_c4f gt ck_max
+  let ck_max = ck_c4f
+end
+
+let tpd_max = tphl_s0
+if tphl_s1 gt tpd_max
+  let tpd_max = tphl_s1
+end
+if tphl_s2 gt tpd_max
+  let tpd_max = tphl_s2
+end
+if tphl_s3 gt tpd_max
+  let tpd_max = tphl_s3
+end
+if tplh_c4 gt tpd_max
+  let tpd_max = tplh_c4
+end
+if tplh_s3 gt tpd_max
+  let tpd_max = tplh_s3
+end
+if tphl_c4 gt tpd_max
+  let tpd_max = tphl_c4
+end
+
+* minimum clock period : worst DFF clock-to-Q + adder worst-case delay + DFF setup time (Q4 : 80 ps)
+let tsetup = 80p
+let tclk_min = tcq_max + tpd_max + tsetup
+let fmax = 1/tclk_min
+let tcq_ps = tcq_max*1e12
+let tcqr_ps = tcq_a0r*1e12
+let tcqf_ps = tcq_a0f*1e12
+let tpd_ps = tpd_max*1e12
+let tclkmin_ps = tclk_min*1e12
+let fmax_ghz = fmax/1e9
+let tclk_now = tclkv*1e9
+let ck_ps = ck_max*1e12
+let tmin2_ps = (ck_max+tsetup)*1e12
+let fmax2_ghz = 1e-9/(ck_max+tsetup)
+
+echo " "
+echo "=================== Q6 : 4-bit CLA, Fig. 1(i) ==================="
+if maxerr lt 0.2
+  echo " FUNCTIONAL CHECK at TCLK = $&tclk_now ns : PASS (all vectors correct)"
+else
+  echo " FUNCTIONAL CHECK at TCLK = $&tclk_now ns : FAIL"
+end
+echo " DFF clock-to-Q (a0) rise/fall = $&tcqr_ps / $&tcqf_ps ps  (worst = $&tcq_ps ps)"
+echo " adder worst-case delay tpd   = $&tpd_ps ps"
+echo " DFF setup time (Q4)          = 80 ps"
+echo " minimum clock period         = $&tclkmin_ps ps"
+echo " maximum clock frequency fmax = $&fmax_ghz GHz"
+echo " direct worst clk -> S3/C4    = $&ck_ps ps"
+echo " Tmin (direct + setup)       = $&tmin2_ps ps  ->  fmax = $&fmax2_ghz GHz"
+echo "==================================================================="
+print tcq_a0r tcq_a0f tphl_s0 tphl_s1 tphl_s2 tphl_s3 tplh_c4 tplh_s3 tphl_c4 ck_s3f ck_s3r ck_c4r ck_c4f
+
+* ---------- waveforms ----------
+set curplottitle="geetha-2025102107-q6-inputs-clk-wc"
+plot v(clk) v(a0d)+2 v(a3d)+4 v(b0d)+6 v(c0d)+8
+set curplottitle="geetha-2025102107-q6-registered-outputs-wc"
+plot v(clk) v(s0q)+2 v(s1q)+4 v(s2q)+6 v(s3q)+8 v(cout)+10
+set curplottitle="geetha-2025102107-q6-worst-case-a0-to-S-wc"
+plot v(clk) v(a0)+2 v(s0)+4 v(s1)+6 v(s2)+8 v(s3)+10 v(c4)+12 xlimit $&x1 $&x2
+.endc
+.end

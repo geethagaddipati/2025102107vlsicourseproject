@@ -1,0 +1,249 @@
+* Q3 - 4-bit Carry Look-Ahead Adder block (P/G -> CLA -> Sum), pre-layout
+* geetha-2025102107
+* REAL WORST CASE version: B=0000, c0=1, A 1110 -> 1111 (only a0 changes)
+* Lambda = 0.09u, L = 2*Lambda = 0.18u ; sizing identical to the Magic layout
+* Gates : INV 20/10, AND2 = NAND2 + INV, XOR2 (static), OR2..OR5 = NOR2..NOR5 + INV
+* Test  : EXHAUSTIVE - all 512 combinations of A(4), B(4), c0, 2 ns each
+*         every sum/carry output drives a 20/10 lambda inverter
+
+.include "TSMC_180nm (2).txt"
+
+.param VDD=1.8
+.param LAMBDA=0.09u
+.param L=2*LAMBDA
+
+.global vdd
+
+* SUPPLY
+VDD vdd 0 DC {VDD}
+
+* ==========================================
+* GATE LIBRARY
+* ==========================================
+
+* ---- INVERTER : 20/10 ----
+.subckt inv in out
+MP out in vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN out in 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+.ends inv
+
+* ---- AND2 = NAND2 (PMOS 20 parallel, NMOS 20 series) + INV ----
+.subckt and2 a b y
+MP1 x a vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MP2 x b vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN1 x a n1 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN2 n1 b 0 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+XI x y inv
+.ends and2
+
+* ---- XOR2 : static, PMOS 40 (2 series), NMOS 20 (2 series), local inverters ----
+.subckt xor2 a b y
+XIA a abar inv
+XIB b bbar inv
+MP1 n1 a vdd vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MP2 y bbar n1 vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MP3 n2 abar vdd vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MP4 y b n2 vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MN1 y a n3 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN2 n3 b 0 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN3 y abar n4 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN4 n4 bbar 0 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+.ends xor2
+
+* ---- OR2 = NOR2 (PMOS 40 x2 series, NMOS 10 x2 parallel) + INV ----
+.subckt or2 a b y
+MP1 n1 a vdd vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MP2 x b n1 vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MN1 x a 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN2 x b 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+XI x y inv
+.ends or2
+
+* ---- OR3 = NOR3 (PMOS 60 x3 series, NMOS 10 x3 parallel) + INV ----
+.subckt or3 a b c y
+MP1 n1 a vdd vdd CMOSP W={60*LAMBDA} L={L}
++ AS={5*60*LAMBDA*LAMBDA} PS={10*LAMBDA+2*60*LAMBDA} AD={5*60*LAMBDA*LAMBDA} PD={10*LAMBDA+2*60*LAMBDA}
+MP2 n2 b n1 vdd CMOSP W={60*LAMBDA} L={L}
++ AS={5*60*LAMBDA*LAMBDA} PS={10*LAMBDA+2*60*LAMBDA} AD={5*60*LAMBDA*LAMBDA} PD={10*LAMBDA+2*60*LAMBDA}
+MP3 x c n2 vdd CMOSP W={60*LAMBDA} L={L}
++ AS={5*60*LAMBDA*LAMBDA} PS={10*LAMBDA+2*60*LAMBDA} AD={5*60*LAMBDA*LAMBDA} PD={10*LAMBDA+2*60*LAMBDA}
+MN1 x a 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN2 x b 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN3 x c 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+XI x y inv
+.ends or3
+
+* ---- OR4 = NOR4 (PMOS 80 x4 series, NMOS 10 x4 parallel) + INV ----
+.subckt or4 a b c d y
+MP1 n1 a vdd vdd CMOSP W={80*LAMBDA} L={L}
++ AS={5*80*LAMBDA*LAMBDA} PS={10*LAMBDA+2*80*LAMBDA} AD={5*80*LAMBDA*LAMBDA} PD={10*LAMBDA+2*80*LAMBDA}
+MP2 n2 b n1 vdd CMOSP W={80*LAMBDA} L={L}
++ AS={5*80*LAMBDA*LAMBDA} PS={10*LAMBDA+2*80*LAMBDA} AD={5*80*LAMBDA*LAMBDA} PD={10*LAMBDA+2*80*LAMBDA}
+MP3 n3 c n2 vdd CMOSP W={80*LAMBDA} L={L}
++ AS={5*80*LAMBDA*LAMBDA} PS={10*LAMBDA+2*80*LAMBDA} AD={5*80*LAMBDA*LAMBDA} PD={10*LAMBDA+2*80*LAMBDA}
+MP4 x d n3 vdd CMOSP W={80*LAMBDA} L={L}
++ AS={5*80*LAMBDA*LAMBDA} PS={10*LAMBDA+2*80*LAMBDA} AD={5*80*LAMBDA*LAMBDA} PD={10*LAMBDA+2*80*LAMBDA}
+MN1 x a 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN2 x b 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN3 x c 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN4 x d 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+XI x y inv
+.ends or4
+
+* ---- OR5 = NOR5 (PMOS 100 x5 series, NMOS 10 x5 parallel) + INV ----
+.subckt or5 a b c d e y
+MP1 n1 a vdd vdd CMOSP W={100*LAMBDA} L={L}
++ AS={5*100*LAMBDA*LAMBDA} PS={10*LAMBDA+2*100*LAMBDA} AD={5*100*LAMBDA*LAMBDA} PD={10*LAMBDA+2*100*LAMBDA}
+MP2 n2 b n1 vdd CMOSP W={100*LAMBDA} L={L}
++ AS={5*100*LAMBDA*LAMBDA} PS={10*LAMBDA+2*100*LAMBDA} AD={5*100*LAMBDA*LAMBDA} PD={10*LAMBDA+2*100*LAMBDA}
+MP3 n3 c n2 vdd CMOSP W={100*LAMBDA} L={L}
++ AS={5*100*LAMBDA*LAMBDA} PS={10*LAMBDA+2*100*LAMBDA} AD={5*100*LAMBDA*LAMBDA} PD={10*LAMBDA+2*100*LAMBDA}
+MP4 n4 d n3 vdd CMOSP W={100*LAMBDA} L={L}
++ AS={5*100*LAMBDA*LAMBDA} PS={10*LAMBDA+2*100*LAMBDA} AD={5*100*LAMBDA*LAMBDA} PD={10*LAMBDA+2*100*LAMBDA}
+MP5 x e n4 vdd CMOSP W={100*LAMBDA} L={L}
++ AS={5*100*LAMBDA*LAMBDA} PS={10*LAMBDA+2*100*LAMBDA} AD={5*100*LAMBDA*LAMBDA} PD={10*LAMBDA+2*100*LAMBDA}
+MN1 x a 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN2 x b 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN3 x c 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN4 x d 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MN5 x e 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+XI x y inv
+.ends or5
+
+* ==========================================
+* 4-BIT CLA ADDER
+* ==========================================
+* ---- Propagate & Generate ----
+XP0 a0 b0 p0 xor2
+XP1 a1 b1 p1 xor2
+XP2 a2 b2 p2 xor2
+XP3 a3 b3 p3 xor2
+XG0 a0 b0 g0 and2
+XG1 a1 b1 g1 and2
+XG2 a2 b2 g2 and2
+XG3 a3 b3 g3 and2
+
+* ---- Carry look-ahead product terms (AND2 chain, fan-in 2) ----
+XT1  p0 c0       p0c0       and2
+XT2  p1 g0       p1g0       and2
+XT3  p1 p0c0     p1p0c0     and2
+XT4  p2 g1       p2g1       and2
+XT5  p2 p1g0     p2p1g0     and2
+XT6  p2 p1p0c0   p2p1p0c0   and2
+XT7  p3 g2       p3g2       and2
+XT8  p3 p2g1     p3p2g1     and2
+XT9  p3 p2p1g0   p3p2p1g0   and2
+XT10 p3 p2p1p0c0 p3p2p1p0c0 and2
+
+* ---- Carries ----
+* c1 = g0 + p0c0
+XC1 g0 p0c0 c1 or2
+* c2 = g1 + p1g0 + p1p0c0
+XC2 g1 p1g0 p1p0c0 c2 or3
+* c3 = g2 + p2g1 + p2p1g0 + p2p1p0c0
+XC3 g2 p2g1 p2p1g0 p2p1p0c0 c3 or4
+* c4 = g3 + p3g2 + p3p2g1 + p3p2p1g0 + p3p2p1p0c0
+XC4 g3 p3g2 p3p2g1 p3p2p1g0 p3p2p1p0c0 c4 or5
+
+* ---- Sum ----
+XS0 p0 c0 s0 xor2
+XS1 p1 c1 s1 xor2
+XS2 p2 c2 s2 xor2
+XS3 p3 c3 s3 xor2
+
+* ==========================================
+* LOADS : 20/10 lambda inverters on S0..S3 and C4
+* ==========================================
+XL0 s0 l0 inv
+XL1 s1 l1 inv
+XL2 s2 l2 inv
+XL3 s3 l3 inv
+XL4 c4 l4 inv
+
+* ==========================================
+* INPUTS : binary count a0 (bit0), c0 (bit1), a1..a3 (bits2-4), b0..b3 (bits5-8)
+* a0 is the LSB, so going from an even slot to the next odd slot changes ONLY a0
+* slot 30 -> 31 (t = 62 ns): B=0000, c0=1, A 1110 -> 1111  = REAL worst case
+* ==========================================
+Va0 a0 0 PULSE(0 1.8 2n 20p 20p 1.98n 4n)
+Vc0 c0 0 PULSE(0 1.8 4n 20p 20p 3.98n 8n)
+Va1 a1 0 PULSE(0 1.8 8n 20p 20p 7.98n 16n)
+Va2 a2 0 PULSE(0 1.8 16n 20p 20p 15.98n 32n)
+Va3 a3 0 PULSE(0 1.8 32n 20p 20p 31.98n 64n)
+Vb0 b0 0 PULSE(0 1.8 64n 20p 20p 63.98n 128n)
+Vb1 b1 0 PULSE(0 1.8 128n 20p 20p 127.98n 256n)
+Vb2 b2 0 PULSE(0 1.8 256n 20p 20p 255.98n 512n)
+Vb3 b3 0 PULSE(0 1.8 512n 20p 20p 511.98n 1024n)
+
+* ==========================================
+* SELF CHECK : expected (A+B+c0) vs adder output (16*C4 + S), sampled at the end of each slot
+* ==========================================
+Bexp expv 0 V = 1*u(v(a0)-0.9)+2*u(v(a1)-0.9)+4*u(v(a2)-0.9)+8*u(v(a3)-0.9)
++ + 1*u(v(b0)-0.9)+2*u(v(b1)-0.9)+4*u(v(b2)-0.9)+8*u(v(b3)-0.9)
++ + u(v(c0)-0.9)
+Bgot gotv 0 V = 1*u(v(s0)-0.9)+2*u(v(s1)-0.9)+4*u(v(s2)-0.9)+8*u(v(s3)-0.9)+16*u(v(c4)-0.9)
+Vsamp samp 0 PULSE(0 1 1.6n 1p 1p 0.3n 2n)
+Berr err 0 V = abs(v(expv)-v(gotv))*v(samp)
+
+* ==========================================
+* TRANSIENT ANALYSIS & MEASUREMENTS
+* ==========================================
+.tran 5p 1026n
+.control
+run
+set curplottitle="geetha-2025102107-q3-cla4-adder-wc"
+
+* functional check over all 512 input combinations
+meas tran maxerr MAX v(err)
+if maxerr < 0.2
+  echo "RESULT: PASS - adder output correct for all 512 input combinations"
+else
+  echo "RESULT: FAIL - check waveforms"
+end
+
+* REAL worst case (slot 30 -> 31): B=0000, c0=1, A 1110 -> 1111 at t = 62 ns (only a0 rises)
+* path a0 -> p0 (XOR) -> p0c0 -> p1p0c0 -> p2p1p0c0 (AND2) -> c3 (OR4) / c4 (OR5) -> S3 (XOR)
+* S goes 1111 -> 0000 and C4 goes 0 -> 1
+meas tran tphl_s0 TRIG v(a0) VAL=0.9 RISE=1 TD=61.5n TARG v(s0) VAL=0.9 FALL=1 TD=61.5n
+meas tran tphl_s1 TRIG v(a0) VAL=0.9 RISE=1 TD=61.5n TARG v(s1) VAL=0.9 FALL=1 TD=61.5n
+meas tran tphl_s2 TRIG v(a0) VAL=0.9 RISE=1 TD=61.5n TARG v(s2) VAL=0.9 FALL=1 TD=61.5n
+meas tran tphl_s3 TRIG v(a0) VAL=0.9 RISE=1 TD=61.5n TARG v(s3) VAL=0.9 FALL=1 TD=61.5n
+meas tran tplh_c4 TRIG v(a0) VAL=0.9 RISE=1 TD=61.5n TARG v(c4) VAL=0.9 RISE=1 TD=61.5n
+print maxerr tphl_s0 tphl_s1 tphl_s2 tphl_s3 tplh_c4
+
+* full-run check: expected vs actual value (0..31)
+plot v(expv) v(gotv)
+* zoom on the worst-case transition
+plot v(a0) v(s0)+2 v(s1)+4 v(s2)+6 v(s3)+8 v(c4)+10 xlimit 60n 66n
+.endc
+.end

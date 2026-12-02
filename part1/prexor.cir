@@ -1,0 +1,76 @@
+* Q3 - Static CMOS XOR2 (pre-layout)
+* Used for p_i = a_i xor b_i and S_i = p_i xor c_i
+* Pull-up PMOS 40 lambda (2 in series), pull-down NMOS 20 lambda (2 in series)
+* Local inverters (abar, bbar) 20/10 lambda ; output drives a 20/10 lambda inverter
+* Lambda = 0.09u, L = 2*Lambda = 0.18u
+
+.include "TSMC_180nm (2).txt"
+
+.param VDD=1.8
+.param LAMBDA=0.09u
+.param L=2*LAMBDA
+
+* SUPPLY
+VDD vdd 0 DC {VDD}
+
+* INPUTS (2 ns per step) : ab = 00 -> 10 -> 11 -> 10 -> 00 -> 01 -> 00
+* b switches while a = 1, so the series-NMOS worst case is measured
+Va a 0 PWL(0n 0 2n 0 2.02n 1.8 8n 1.8 8.02n 0)
+Vb b 0 PWL(0n 0 4n 0 4.02n 1.8 6n 1.8 6.02n 0 9n 0 9.02n 1.8 11n 1.8 11.02n 0)
+
+* ==========================================
+* LOCAL INVERTERS : abar, bbar
+* ==========================================
+MPA abar a vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MNA abar a 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+MPB bbar b vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MNB bbar b 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+
+* ==========================================
+* XOR2 : y = a xor b
+* ==========================================
+* pull-up : (a=0 AND b=1) OR (a=1 AND b=0)
+MP1 n1 a vdd vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MP2 y bbar n1 vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MP3 n2 abar vdd vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+MP4 y b n2 vdd CMOSP W={40*LAMBDA} L={L}
++ AS={5*40*LAMBDA*LAMBDA} PS={10*LAMBDA+2*40*LAMBDA} AD={5*40*LAMBDA*LAMBDA} PD={10*LAMBDA+2*40*LAMBDA}
+* pull-down : (a=1 AND b=1) OR (a=0 AND b=0)
+MN1 y a n3 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN2 n3 b 0 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN3 y abar n4 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MN4 n4 bbar 0 0 CMOSN W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+
+* ==========================================
+* LOAD : 20/10 lambda inverter
+* ==========================================
+MPL yl y vdd vdd CMOSP W={20*LAMBDA} L={L}
++ AS={5*20*LAMBDA*LAMBDA} PS={10*LAMBDA+2*20*LAMBDA} AD={5*20*LAMBDA*LAMBDA} PD={10*LAMBDA+2*20*LAMBDA}
+MNL yl y 0 0 CMOSN W={10*LAMBDA} L={L}
++ AS={5*10*LAMBDA*LAMBDA} PS={10*LAMBDA+2*10*LAMBDA} AD={5*10*LAMBDA*LAMBDA} PD={10*LAMBDA+2*10*LAMBDA}
+
+* ==========================================
+* TRANSIENT ANALYSIS & MEASUREMENTS
+* ==========================================
+.tran 1p 13n
+.control
+run
+set curplottitle="geetha-2025102107-q3-xor2"
+* a rises with b=0 (y 0->1), b rises with a=1 (y 1->0), b falls with a=1 (y 0->1)
+meas tran tplh_xor TRIG v(a) VAL=0.9 RISE=1 TARG v(y) VAL=0.9 RISE=1
+meas tran tphl_xor TRIG v(b) VAL=0.9 RISE=1 TARG v(y) VAL=0.9 FALL=1
+print tplh_xor tphl_xor
+plot v(a) v(b)+2 v(y)+4
+.endc
+.end

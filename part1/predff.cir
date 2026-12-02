@@ -1,0 +1,86 @@
+* Q3 - TSPC Positive-Edge D Flip-Flop (pre-layout, 11 transistors)
+* Lambda = 0.09u, L = 2*Lambda = 0.18u
+* Sizing (same as layout): all PMOS = 20*lambda, all NMOS = 10*lambda
+* Output Q drives the specified Wp/Wn = 20/10 lambda inverter
+
+.include "TSMC_180nm (2).txt"
+
+.param VDD=1.8
+.param LAMBDA=0.09u
+.param L=2*LAMBDA
+.param WP=20*LAMBDA
+.param WN=10*LAMBDA
+
+* SUPPLY
+VDD vdd 0 DC {VDD}
+
+* INPUTS
+* Clock: period 4 ns, rising edges at 2, 6, 10, 14 ... ns
+Vclk clk 0 PULSE(0 1.8 2n 50p 50p 1.95n 4n)
+* Data: changes 0.5 ns after each falling edge, sequence 0 1 0 1 1 0 0 1 0 1
+Vd d 0 PWL(0n 0 4.5n 0 4.55n 1.8 8.5n 1.8 8.55n 0 12.5n 0 12.55n 1.8
++ 20.5n 1.8 20.55n 0 28.5n 0 28.55n 1.8 32.5n 1.8 32.55n 0 36.5n 0 36.55n 1.8)
+
+* ==========================================
+* STAGE 1 : p-latch (transparent when CLK = 0), x = not d
+* ==========================================
+MP1 n1 d   vdd vdd CMOSP W={WP} L={L}
++ AS={5*WP*LAMBDA} PS={10*LAMBDA+2*WP} AD={5*WP*LAMBDA} PD={10*LAMBDA+2*WP}
+MP2 x  clk n1  vdd CMOSP W={WP} L={L}
++ AS={5*WP*LAMBDA} PS={10*LAMBDA+2*WP} AD={5*WP*LAMBDA} PD={10*LAMBDA+2*WP}
+MN1 x  d   0   0   CMOSN W={WN} L={L}
++ AS={5*WN*LAMBDA} PS={10*LAMBDA+2*WN} AD={5*WN*LAMBDA} PD={10*LAMBDA+2*WN}
+
+* ==========================================
+* STAGE 2 : precharge when CLK = 0, evaluate when CLK = 1, y = not x
+* ==========================================
+MP3 y  clk vdd vdd CMOSP W={WP} L={L}
++ AS={5*WP*LAMBDA} PS={10*LAMBDA+2*WP} AD={5*WP*LAMBDA} PD={10*LAMBDA+2*WP}
+MN2 y  x   n2  0   CMOSN W={WN} L={L}
++ AS={5*WN*LAMBDA} PS={10*LAMBDA+2*WN} AD={5*WN*LAMBDA} PD={10*LAMBDA+2*WN}
+MN3 n2 clk 0   0   CMOSN W={WN} L={L}
++ AS={5*WN*LAMBDA} PS={10*LAMBDA+2*WN} AD={5*WN*LAMBDA} PD={10*LAMBDA+2*WN}
+
+* ==========================================
+* STAGE 3 : n-latch, z = not y
+* ==========================================
+MP4 z  y   vdd vdd CMOSP W={WP} L={L}
++ AS={5*WP*LAMBDA} PS={10*LAMBDA+2*WP} AD={5*WP*LAMBDA} PD={10*LAMBDA+2*WP}
+MN4 z  clk n3  0   CMOSN W={WN} L={L}
++ AS={5*WN*LAMBDA} PS={10*LAMBDA+2*WN} AD={5*WN*LAMBDA} PD={10*LAMBDA+2*WN}
+MN5 n3 y   0   0   CMOSN W={WN} L={L}
++ AS={5*WN*LAMBDA} PS={10*LAMBDA+2*WN} AD={5*WN*LAMBDA} PD={10*LAMBDA+2*WN}
+
+* ==========================================
+* OUTPUT INVERTER : q = not z
+* ==========================================
+MP5 q z vdd vdd CMOSP W={WP} L={L}
++ AS={5*WP*LAMBDA} PS={10*LAMBDA+2*WP} AD={5*WP*LAMBDA} PD={10*LAMBDA+2*WP}
+MN6 q z 0   0   CMOSN W={WN} L={L}
++ AS={5*WN*LAMBDA} PS={10*LAMBDA+2*WN} AD={5*WN*LAMBDA} PD={10*LAMBDA+2*WN}
+
+* ==========================================
+* LOAD : 20/10 lambda inverter
+* ==========================================
+MPL ql q vdd vdd CMOSP W={WP} L={L}
++ AS={5*WP*LAMBDA} PS={10*LAMBDA+2*WP} AD={5*WP*LAMBDA} PD={10*LAMBDA+2*WP}
+MNL ql q 0   0   CMOSN W={WN} L={L}
++ AS={5*WN*LAMBDA} PS={10*LAMBDA+2*WN} AD={5*WN*LAMBDA} PD={10*LAMBDA+2*WN}
+
+* ==========================================
+* TRANSIENT ANALYSIS & MEASUREMENTS
+* ==========================================
+.tran 1p 42n
+.control
+run
+set curplottitle="geetha-2025102107-Q3-TSPC-DFF"
+
+* Clock-to-Q delay (50% points): Q rises at the 6 ns edge, falls at the 10 ns edge
+meas tran tcq_lh TRIG v(clk) VAL=0.9 RISE=1 TD=5n TARG v(q) VAL=0.9 RISE=1 TD=5n
+meas tran tcq_hl TRIG v(clk) VAL=0.9 RISE=1 TD=9n TARG v(q) VAL=0.9 FALL=1 TD=9n
+let tcq_avg = (tcq_lh + tcq_hl)/2
+print tcq_lh tcq_hl tcq_avg
+
+plot v(clk) v(d)+2 v(q)+4
+.endc
+.end
