@@ -1,0 +1,55 @@
+* NGSPICE file created from or5.ext - technology: scmos
+
+.global Vdd Gnd 
+
+.subckt or5
+M1000 y a_15_13# gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=2.7u as=0.405p ps=2.7u
+M1001 y a_15_13# vdd vdd pfet w=1.8u l=0.18u
++  ad=0.81p pd=4.5u as=0.81p ps=4.5u
+M1002 a_15_13# e a_51_75# vdd pfet w=9u l=0.18u
++  ad=4.05p pd=18.9u as=4.05p ps=9.9u
+M1003 a_15_75# a vdd vdd pfet w=9u l=0.18u
++  ad=4.05p pd=9.9u as=4.05p ps=18.9u
+M1004 a_15_13# e gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=2.7u as=0.405p ps=1.8u
+M1005 a_27_75# b a_15_75# vdd pfet w=9u l=0.18u
++  ad=4.05p pd=9.9u as=4.05p ps=9.9u
+M1006 a_15_13# a gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=1.8u as=0.405p ps=2.7u
+M1007 a_39_75# c a_27_75# vdd pfet w=9u l=0.18u
++  ad=4.05p pd=9.9u as=4.05p ps=9.9u
+M1008 gnd b a_15_13# Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=1.8u as=0.405p ps=1.8u
+M1009 a_51_75# d a_39_75# vdd pfet w=9u l=0.18u
++  ad=4.05p pd=9.9u as=4.05p ps=9.9u
+M1010 a_15_13# c gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=1.8u as=0.405p ps=1.8u
+M1011 gnd d a_15_13# Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=1.8u as=0.405p ps=1.8u
+C0 vdd y 0.15002f
+C1 gnd y 0.05155f
+C2 d a_15_13# 0.08969f
+C3 vdd a 0.06477f
+C4 e a 0.07657f
+C5 b a 0.17348f
+C6 c a 0.07657f
+C7 d vdd 0.06477f
+C8 d e 0.4209f
+C9 d b 0.07657f
+C10 c d 0.33843f
+C11 vdd a_15_13# 0.21501f
+C12 e a_15_13# 0.42646f
+C13 b a_15_13# 0.08969f
+C14 c a_15_13# 0.08969f
+C15 d a 0.07657f
+C16 gnd a_15_13# 0.4873f
+C17 vdd e 0.06477f
+C18 b vdd 0.06477f
+C19 b e 0.07657f
+C20 c vdd 0.06477f
+C21 c e 0.07657f
+C22 c b 0.25595f
+C23 a_15_13# y 0.02749f
+.ends
+

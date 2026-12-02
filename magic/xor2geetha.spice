@@ -1,0 +1,61 @@
+* NGSPICE file created from xor2.ext - technology: scmos
+
+.global Vdd Gnd 
+
+.subckt xor2
+M1000 gnd2 a a_223_80# Gnd nfet w=1.8u l=0.18u
++  ad=0.81p pd=4.5u as=0.81p ps=2.7u
+M1001 y b a_199_145# vdd2 pfet w=3.6u l=0.18u
++  ad=1.62p pd=4.5u as=1.62p ps=4.5u
+M1002 a_223_145# a y vdd2 pfet w=3.6u l=0.18u
++  ad=1.62p pd=4.5u as=1.62p ps=4.5u
+M1003 vdd2 a_73_29# a_223_145# vdd2 pfet w=3.6u l=0.18u
++  ad=1.62p pd=8.1u as=1.62p ps=4.5u
+M1004 a_199_80# a_73_29# gnd2 Gnd nfet w=1.8u l=0.18u
++  ad=0.81p pd=2.7u as=0.81p ps=4.5u
+M1005 y a_71_145# a_199_80# Gnd nfet w=1.8u l=0.18u
++  ad=0.81p pd=2.7u as=0.81p ps=2.7u
+M1006 a_71_145# a gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=2.7u as=0.405p ps=2.7u
+M1007 a_73_29# b gnd3 Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=2.7u as=0.405p ps=2.7u
+M1008 a_71_145# a vdd w_57_168# pfet w=1.8u l=0.18u
++  ad=0.81p pd=4.5u as=0.81p ps=4.5u
+M1009 a_73_29# b vdd3 w_59_52# pfet w=1.8u l=0.18u
++  ad=0.81p pd=4.5u as=0.81p ps=4.5u
+M1010 a_199_145# a_71_145# vdd2 vdd2 pfet w=3.6u l=0.18u
++  ad=1.62p pd=4.5u as=1.62p ps=8.1u
+M1011 a_223_80# b y Gnd nfet w=1.8u l=0.18u
++  ad=0.81p pd=2.7u as=0.81p ps=2.7u
+C0 y a_73_29# 0.47166f
+C1 b gnd2 0.02749f
+C2 b vdd2 0.06477f
+C3 w_57_168# a 0.07058f
+C4 gnd2 a_73_29# 0.02749f
+C5 a a_71_145# 0.02749f
+C6 vdd2 a_73_29# 0.06477f
+C7 a_71_145# y 0.02749f
+C8 w_57_168# vdd 0.07391f
+C9 b gnd3 0.0165f
+C10 a_71_145# vdd 0.11684f
+C11 a gnd 0.0165f
+C12 a_73_29# gnd3 0.06529f
+C13 vdd3 a_73_29# 0.11684f
+C14 vdd2 a_71_145# 0.07655f
+C15 b a_73_29# 0.14676f
+C16 b a_71_145# 0.26361f
+C17 a y 0.36386f
+C18 a_71_145# a_73_29# 0.13746f
+C19 vdd3 w_59_52# 0.07391f
+C20 vdd2 a 0.07655f
+C21 y gnd2 0.04124f
+C22 w_57_168# a_71_145# 0.04692f
+C23 vdd2 y 0.07644f
+C24 b w_59_52# 0.07058f
+C25 a_73_29# w_59_52# 0.04692f
+C26 a_71_145# gnd 0.06529f
+C27 b a 0.2422f
+C28 b y 0.05498f
+C29 a a_73_29# 0.40224f
+.ends
+

@@ -1,0 +1,45 @@
+* NGSPICE file created from dff.ext - technology: scmos
+
+.global Vdd Gnd 
+
+.subckt dff
+M1000 a_54_15# clk gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=1.8u as=0.405p ps=2.7u
+M1001 q a_87_46# vdd vdd pfet w=1.8u l=0.18u
++  ad=0.81p pd=4.5u as=0.81p ps=4.5u
+M1002 a_19_15# d gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=2.7u as=0.405p ps=2.7u
+M1003 a_54_46# a_19_15# a_54_15# Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=2.7u as=0.405p ps=1.8u
+M1004 a_54_46# clk vdd vdd pfet w=1.8u l=0.18u
++  ad=0.81p pd=4.5u as=0.81p ps=4.5u
+M1005 a_87_15# a_54_46# gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=1.8u as=0.405p ps=2.7u
+M1006 a_87_46# clk a_87_15# Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=2.7u as=0.405p ps=1.8u
+M1007 a_19_46# d vdd vdd pfet w=1.8u l=0.18u
++  ad=0.81p pd=2.7u as=0.81p ps=4.5u
+M1008 q a_87_46# gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=2.7u as=0.405p ps=2.7u
+M1009 a_19_15# clk a_19_46# vdd pfet w=1.8u l=0.18u
++  ad=0.81p pd=4.5u as=0.81p ps=2.7u
+M1010 a_87_46# a_54_46# vdd vdd pfet w=1.8u l=0.18u
++  ad=0.81p pd=4.5u as=0.81p ps=4.5u
+C0 vdd a_19_15# 0.05396f
+C1 d clk 0.15973f
+C2 d gnd 0.02749f
+C3 d vdd 0.06477f
+C4 gnd a_54_46# 0.01031f
+C5 vdd a_54_46# 0.39128f
+C6 a_19_15# a_54_46# 0.02749f
+C7 gnd a_87_46# 0.01031f
+C8 gnd clk 0.22972f
+C9 a_87_46# q 0.02749f
+C10 vdd a_87_46# 0.39386f
+C11 vdd clk 0.14132f
+C12 gnd q 0.07217f
+C13 clk a_19_15# 0.26687f
+C14 vdd q 0.16737f
+C15 gnd a_19_15# 0.13402f
+.ends
+

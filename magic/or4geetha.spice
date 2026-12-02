@@ -1,0 +1,47 @@
+* NGSPICE file created from or4.ext - technology: scmos
+
+.global Vdd Gnd 
+
+.subckt or4
+M1000 y a_16_13# gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=2.7u as=0.405p ps=2.7u
+M1001 y a_16_13# vdd vdd pfet w=1.8u l=0.18u
++  ad=0.81p pd=4.5u as=0.81p ps=4.5u
+M1002 gnd a a_16_13# Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=2.7u as=0.405p ps=1.8u
+M1003 a_16_13# d gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=1.8u as=0.405p ps=2.7u
+M1004 a_16_13# a a_40_62# vdd pfet w=7.2u l=0.18u
++  ad=3.24p pd=15.3u as=3.24p ps=8.1u
+M1005 gnd c a_16_13# Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=1.8u as=0.405p ps=1.8u
+M1006 a_16_62# d vdd vdd pfet w=7.2u l=0.18u
++  ad=3.24p pd=8.1u as=3.24p ps=15.3u
+M1007 a_16_13# b gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=1.8u as=0.405p ps=1.8u
+M1008 a_28_62# c a_16_62# vdd pfet w=7.2u l=0.18u
++  ad=3.24p pd=8.1u as=3.24p ps=8.1u
+M1009 a_40_62# b a_28_62# vdd pfet w=7.2u l=0.18u
++  ad=3.24p pd=8.1u as=3.24p ps=8.1u
+C0 a c 0.07657f
+C1 vdd a 0.06477f
+C2 d a 0.07657f
+C3 a_16_13# a 0.13029f
+C4 vdd y 0.16376f
+C5 a_16_13# y 0.02749f
+C6 y gnd 0.05155f
+C7 vdd c 0.06477f
+C8 d c 0.18186f
+C9 a_16_13# c 0.16465f
+C10 b a 0.34681f
+C11 vdd d 0.06477f
+C12 vdd a_16_13# 0.18466f
+C13 a_16_13# d 0.02749f
+C14 d gnd 0.0165f
+C15 a_16_13# gnd 0.36702f
+C16 b c 0.26434f
+C17 vdd b 0.06477f
+C18 d b 0.07657f
+C19 a_16_13# b 0.1028f
+.ends
+

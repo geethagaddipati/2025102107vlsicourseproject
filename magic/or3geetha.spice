@@ -1,0 +1,36 @@
+* NGSPICE file created from or3.ext - technology: scmos
+
+.global Vdd Gnd 
+
+.subckt or3
+M1000 y a_15_13# vdd vdd pfet w=1.8u l=0.18u
++  ad=0.81p pd=4.5u as=0.81p ps=4.5u
+M1001 a_15_59# a vdd vdd pfet w=5.4u l=0.18u
++  ad=2.43p pd=6.3u as=2.43p ps=11.7u
+M1002 a_27_59# b a_15_59# vdd pfet w=5.4u l=0.18u
++  ad=2.43p pd=6.3u as=2.43p ps=6.3u
+M1003 a_15_13# a gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=1.8u as=0.405p ps=2.7u
+M1004 a_15_13# c a_27_59# vdd pfet w=5.4u l=0.18u
++  ad=2.43p pd=11.7u as=2.43p ps=6.3u
+M1005 gnd b a_15_13# Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=1.8u as=0.405p ps=1.8u
+M1006 a_15_13# c gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=2.7u as=0.405p ps=1.8u
+M1007 y a_15_13# gnd Gnd nfet w=0.9u l=0.18u
++  ad=0.405p pd=2.7u as=0.405p ps=2.7u
+C0 b c 0.25746f
+C1 gnd y 0.06529f
+C2 a c 0.07657f
+C3 vdd a_15_13# 0.16462f
+C4 a b 0.17499f
+C5 vdd c 0.06477f
+C6 vdd b 0.06477f
+C7 vdd y 0.15002f
+C8 a_15_13# gnd 0.27561f
+C9 a_15_13# c 0.2484f
+C10 a_15_13# b 0.07657f
+C11 vdd a 0.06477f
+C12 a_15_13# y 0.02749f
+.ends
+
